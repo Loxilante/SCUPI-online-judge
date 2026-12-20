@@ -203,7 +203,7 @@ class MessageView(APIView):
             this_user = User.objects.get(username=request.session.get('username'))
         except:
             return Response({'error': 'invalid user,please login or register'}, status=status.HTTP_401_UNAUTHORIZED)
-        if received == True: #用户收到的信息
+        if received == True:
             try:
                 message_read = list(MessageRead.objects.filter(user=this_user))
                 message_set = []
@@ -216,7 +216,7 @@ class MessageView(APIView):
             except:
                 return Response({'error': 'can not find received message'}, status=status.HTTP_404_NOT_FOUND)
             return JsonResponse(message_set, safe=False, status=status.HTTP_200_OK)
-        elif received == False: #用户发送的信息
+        elif received == False:
             try:
                 message = Message.objects.filter(sender=this_user)
                 message_set = []

@@ -92,7 +92,7 @@ class AssignmentView(APIView):
             except Group.DoesNotExist:
                 return Response(status=status.HTTP_404_NOT_FOUND)
             
-            if course.assignments.filter(name=request.data.get('name')).exists():  #判断作业是否存在
+            if course.assignments.filter(name=request.data.get('name')).exists():
                 return Response({'error':'assignment exist'},status=status.HTTP_400_BAD_REQUEST)
         
             serializer = AssignmentSerializer(data=request.data)
@@ -262,7 +262,7 @@ class ProblemView(APIView):
                 problem_id = problem.get('id')
                 if problem_id is None:
                     return Response(status=status.HTTP_400_BAD_REQUEST)
-                if not assignment.problems.filter(id=problem_id).exists(): #判断题目是否在作业中
+                if not assignment.problems.filter(id=problem_id).exists():
                     return Response(status=status.HTTP_404_NOT_FOUND)
 
                 this_problem = assignment.problems.get(id=problem_id)
@@ -395,7 +395,7 @@ class CodeAnswerView(APIView):
         
         @is_teacher_or_administrator    
         @is_in_group
-        def post(self,request, *args, **kwargs): #布置代码作业答案
+        def post(self,request, *args, **kwargs):
             """
             设置编程题的判例
             权限：teacher，administrator
@@ -659,7 +659,7 @@ class ProblemAISettingsView(APIView):
         serializer = ProblemAISettingsSerializer(problem, data=request.data, partial=True)
         
         if serializer.is_valid():
-            serializer.save()  # 保存到数据库
+            serializer.save()
             return Response(serializer.data, status=status.HTTP_200_OK)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

@@ -15,7 +15,7 @@ from rest_framework.generics import GenericAPIView
 from rest_framework.mixins import ListModelMixin, CreateModelMixin, RetrieveModelMixin, UpdateModelMixin, \
     DestroyModelMixin
 from rest_framework.generics import ListCreateAPIView, \
-    RetrieveUpdateDestroyAPIView  # 继承了ListModelMixin, CreateModelMixin, RetrieveModelMixin, UpdateModelMixin, DestroyModelMixin
+    RetrieveUpdateDestroyAPIView
 from rest_framework.viewsets import GenericViewSet, ViewSet, ModelViewSet
 from django.contrib.auth.models import User, Group
 from django.contrib.auth.hashers import make_password
@@ -106,7 +106,7 @@ class TokenRefreshView(APIView):
         token = RefreshToken(refresh_token)
 
         response = Response({
-            'access': str(token.access_token),  # 保留原有的返回数据
+            'access': str(token.access_token),
         }, status=status.HTTP_200_OK)
 
         response.set_cookie('access', str(token.access_token), samesite='None', secure=True)
