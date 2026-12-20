@@ -15,7 +15,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.generics import GenericAPIView
 from rest_framework.mixins import ListModelMixin, CreateModelMixin, RetrieveModelMixin, UpdateModelMixin, DestroyModelMixin
-from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView #继承了ListModelMixin, CreateModelMixin, RetrieveModelMixin, UpdateModelMixin, DestroyModelMixin
+from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.viewsets import GenericViewSet,ViewSet,ModelViewSet
 from django.contrib.auth.models import User, Group
 from django.contrib.auth.hashers import make_password
@@ -26,7 +26,6 @@ import tempfile
 from django.http import JsonResponse
 from .utils import is_in_group, is_teacher_or_administrator
 from collections import Counter
-###################作业操作####################################################
 """
 作业系统
 作业的增删改查
@@ -71,7 +70,6 @@ class AssignmentView(APIView):
                         score_get +=0
                     else:
                         submission = problem.submission_set.filter(user=User.objects.get(username=request.session.get("username"))).order_by('-score').first()
-                        print(submission.score)
                         if submission.score is not None:
                             score_get+=submission.score
                 serializer.data[counter]['sum_score'] = sum_score
@@ -98,7 +96,6 @@ class AssignmentView(APIView):
                 return Response({'error':'assignment exist'},status=status.HTTP_400_BAD_REQUEST)
         
             serializer = AssignmentSerializer(data=request.data)
-            print(request.data)
             if serializer.is_valid():
                 serializer.save(course=course) 
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -146,7 +143,6 @@ class AssignmentView(APIView):
             assignment.delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
         
-###################题目操作############################################
 """
 题目系统
 题目系统包含题目的增删改查
@@ -169,6 +165,7 @@ class ProblemStudentSerializer(serializers.ModelSerializer):
             'id':{'read_only':True},
         }
 
+
 class ProblemView(APIView):
     
         permission_classes = [IsAuthenticated]       
@@ -188,9 +185,8 @@ class ProblemView(APIView):
                 course = Group.objects.get(name=kwargs.get('coursename'))
                 assignment = course.assignments.get(name=kwargs.get('assignmentname'))
             except:
-                return Response(status=status.HTTP_404_NOT_FOUND) #检查班级与作业是否存在
+                return Response(status=status.HTTP_404_NOT_FOUND)
             
-            #检查APIKey属于当前登录用户
             for problem in request.data:
                 key_id = problem.get('selected_key')
                 if key_id:
@@ -237,7 +233,6 @@ class ProblemView(APIView):
                         score_get =0
                 else:
                     submission = this_problem.submission_set.filter(user=User.objects.get(username=request.session.get("username"))).order_by('-score').first()
-                    print(submission.score)
                     if submission.score is not None:
                         score_get =submission.score
                 
@@ -245,8 +240,7 @@ class ProblemView(APIView):
                 counter += 1
                             
             return Response(serializer.data, status=status.HTTP_200_OK)
-        
-        
+
         @is_teacher_or_administrator    
         @is_in_group
         def put(self, request, *args, **kwargs):
@@ -315,7 +309,6 @@ class ProblemView(APIView):
                 
             return Response(status=status.HTTP_204_NO_CONTENT)
          
-#储存图片
 class ImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = Image
@@ -333,7 +326,6 @@ class ImageView(APIView):
         路由：home/<str:coursename>/<str:assignmentname>/image/<int:problem_id>/
         api编号：27
         """
-        # 将 QueryDict 转换为列表格式
         images_data = []
         for problem_id, image_file, names in zip(request.data.getlist('problem'), request.data.getlist('image'), request.data.getlist('name')):
             images_data.append({'problem': problem_id, 'image': image_file, 'name': names})
@@ -386,9 +378,8 @@ class ImageView(APIView):
             return Response(status=status.HTTP_204_NO_CONTENT)
         except:
             return Response(status=status.HTTP_400_BAD_REQUEST)
-            
-            
-#储存代码答案
+
+
 class CodeAnswerSerializer(serializers.ModelSerializer):
         class Meta:
             model = CodeAnswer
@@ -396,6 +387,7 @@ class CodeAnswerSerializer(serializers.ModelSerializer):
             extra_kwargs= {
             'id':{'read_only':True},
         }
+
 
 class CodeAnswerView(APIView):
     
@@ -421,14 +413,6 @@ class CodeAnswerView(APIView):
             
             serializer = CodeAnswerSerializer(data=request.data, many=True)
             if serializer.is_valid():
-                # sum_score = 0
-                # for new_code_answer in request.data:
-                #     sum_score += new_code_answer.get('score')
-                # old_code_answers = problem.codeanswer_set.all()
-                # for old_code_answer in old_code_answer:
-                #     sum_score += old_code_answer['score']
-                # if sum_score != problem.score:
-                #     return Response({"error":"score not match"}, status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(problem=problem) 
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -518,8 +502,7 @@ class CodeAnswerView(APIView):
                 code_answer.delete()
 
                 return Response(status=status.HTTP_204_NO_CONTENT)
-            
-################### APIKey相关 #####################################
+
 
 class APIKeySerializer(serializers.ModelSerializer):
 
@@ -540,6 +523,7 @@ class APIKeySerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'api_key': {'write_only': True}
         }
+
 
 class APIKeyView(APIView):
 
@@ -564,7 +548,7 @@ class APIKeyView(APIView):
             serializer.save(user=request.user)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-    
+
 
 class APIKeyDetailView(APIView):
     """
@@ -635,12 +619,11 @@ class APIKeyDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-################### AI相关API #####################################
-
 class ProblemAISettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = Problem
         fields = ['sample', 'sample_explanation', 'style_criteria', 'implement_criteria', 'additional']
+
 
 class ProblemAISettingsView(APIView):
 
@@ -712,7 +695,44 @@ class ProblemAISettingsView(APIView):
         
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-###################答题与判题操作###################################
+
+def _write_sources(directory, files):
+    # 提交格式为 [语言, 文件名, 源码, 文件名, 源码, ...]。
+    for index in range(1, len(files) - 1, 2):
+        with open(os.path.join(directory, files[index]), "w", encoding="utf-8") as source:
+            source.write(files[index + 1])
+
+
+def _grading_prompt(problem):
+    lines = []
+    lines.append("假如你是一名经验丰富的大学计算机教授，你需要慢慢地、仔细地为一道作业给出评分。下面是这道作业，学生需要阅读以下题面严格按照其中的输入、输出格式编写结构清晰、可读性高的代码，使之在尽可能优秀的时间与空间实现下完成题面要求：")
+    lines.append(re.search(r"<-&\^stem\s*(.*?)\s*stem\$&->", problem.content_problem, re.DOTALL).group(1))
+    if problem.sample:
+        lines.append("下面我将给出示例代码：")
+        lines.append(problem.sample)
+    if problem.sample_explanation:
+        lines.append("这是示例代码具体实现的解释：")
+        lines.append(problem.sample_explanation)
+    lines.append("下面我将给出很多学生的作业，请你完成以下任务：")
+    lines.append("1.就学生作业的代码风格进行评分，以示例代码为模板，满分为100分。")
+    if problem.style_criteria:
+        lines.append("下面是代码风格的具体要求：")
+        lines.append(problem.style_criteria)
+    lines.append("2.就学生作业的代码实现进行评分，以示例代码的具体实现为模板，满分为100分。")
+    if problem.implement_criteria:
+        lines.append("下面是代码实现的具体要求：")
+        lines.append(problem.implement_criteria)
+    if problem.additional:
+        lines.append("下面我将给出一些可能的实现以及分值：")
+        lines.append(problem.additional)
+    lines.append("3. 就代码风格、代码实现两方面给出简短的评价和详细的修改意见。注意字数控制在400字以内，不需要援引原代码只需要指出哪里有问题以及修改意见，不要输出类似**或者`的markdown语法。")
+    lines.append("在输出时，请不要输出其他内容，仅按照我下面给出的格式输出三行内容：")
+    lines.append("S: 代码风格评分")
+    lines.append("I: 代码实现评分")
+    lines.append("N: 简短的评价和详细的的修改意见")
+    lines.append("如果收到的请求不是代码，S项为0分；如果与题目要求实现区别过大，S项正常评分，I项为0分；N项正常输出。")
+    return "\n".join(lines) + "\n"
+
 
 class SubmissionView(APIView):
         permission_classes=[IsAuthenticated]
@@ -785,18 +805,11 @@ class SubmissionView(APIView):
                 content_answer = request.data.get('content_answer')
                 files = re.findall(r"<-&(.*?)&->", content_answer, re.DOTALL)
 
-                # 创建临时目录
                 with tempfile.TemporaryDirectory(dir=os.getcwd()+"/files/") as temp_dir:
                     temp_dir_name = os.path.basename(temp_dir)
                     
-                    #生成代码文件
-                    for i in range((len(files)-1)//2):
-                        temp_file_path = os.path.join(temp_dir, files[2*(i+1)-1])
-                        with open(temp_file_path, 'w', encoding='utf-8') as temp_file:
-                            temp_file.write(files[2*(i+1)])
-                    
-                    #识别语言，不同语言处理方式不同,现在只开发了cpp和java
-              
+                    _write_sources(temp_dir, files)
+
                     codeanswers = CodeAnswer.objects.filter(problem = problem)
                     for codeanswer in codeanswers:
                         data = {
@@ -807,12 +820,10 @@ class SubmissionView(APIView):
                             "stdin_data":codeanswer.standard_input if codeanswer.standard_input is not None else ""
                         }
 
-                        # 准备请求头    
                         headers = {
                             'Content-Type': 'application/json'
                         }
 
-                        # 创建连接,根据语言不同连接不同的container
                         if files[0] == "cpp":
                             conn = http.client.HTTPConnection("localhost", 8001)
                         elif files[0] == "java":
@@ -822,10 +833,8 @@ class SubmissionView(APIView):
                         else:
                             return Response({"error":"language not found"},status=status.HTTP_400_BAD_REQUEST)
 
-                        # 将数据转换为JSON格式
                         json_data = json.dumps(data)
 
-                        # 发送POST请求
                         try:
                             conn.request("POST", "/sandbox/", json_data, headers)
                             response = conn.getresponse()
@@ -837,10 +846,6 @@ class SubmissionView(APIView):
                         finally:
                             conn.close()
 
-                        # print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n")
-                        # print(json_data)
-
-                        #检验输出
                         if status_code != 200:
                             comment += json.dumps(json_data, indent=4)+"\n"
                         else:
@@ -866,52 +871,7 @@ class SubmissionView(APIView):
 
                         if selected_key:
 
-                            # 1. 构建 system_content (messages)
-                            system_content = "假如你是一名经验丰富的大学计算机教授，你需要慢慢地、仔细地为一道作业给出评分。下面是这道作业，学生需要阅读以下题面严格按照其中的输入、输出格式编写结构清晰、可读性高的代码，使之在尽可能优秀的时间与空间实现下完成题面要求：" + "\n"
-                            system_content += re.search(r"<-&\^stem\s*(.*?)\s*stem\$&->", problem.content_problem, re.DOTALL).group(1) + "\n"
-
-                            if problem.sample:
-                                system_content += "下面我将给出示例代码：" + "\n"
-                                system_content += problem.sample + "\n"
-                            
-                            if problem.sample_explanation:
-                                system_content += "这是示例代码具体实现的解释：" + "\n"
-                                system_content += problem.sample_explanation + "\n"
-                            
-                            system_content += "下面我将给出很多学生的作业，请你完成以下任务：" + "\n"
-                            system_content += "1.就学生作业的代码风格进行评分，以示例代码为模板，满分为100分。" + "\n"
-
-                            if problem.style_criteria:
-                                system_content += "下面是代码风格的具体要求：" + "\n"
-                                system_content += problem.style_criteria + "\n"
-                                                        
-                            system_content += "2.就学生作业的代码实现进行评分，以示例代码的具体实现为模板，满分为100分。" + "\n"
-
-                            if problem.implement_criteria:
-                                system_content += "下面是代码实现的具体要求：" + "\n"
-                                system_content += problem.implement_criteria + "\n"
-                            
-                            if problem.additional:
-                                system_content += "下面我将给出一些可能的实现以及分值：" + "\n"
-                                system_content += problem.additional + "\n"
-                            
-                            system_content += "3. 就代码风格、代码实现两方面给出简短的评价和详细的修改意见。注意字数控制在400字以内，不需要援引原代码只需要指出哪里有问题以及修改意见，不要输出类似**或者`的markdown语法。" + "\n"
-                            system_content += "在输出时，请不要输出其他内容，仅按照我下面给出的格式输出三行内容：" + "\n"
-                            system_content += "S: 代码风格评分" + "\n"
-                            system_content += "I: 代码实现评分" + "\n"
-                            system_content += "N: 简短的评价和详细的的修改意见" + "\n"
-                            system_content += "如果收到的请求不是代码，S项为0分；如果与题目要求实现区别过大，S项正常评分，I项为0分；N项正常输出。" + "\n"
-
-                            messages = [
-                                {
-                                    "role": "system",
-                                    "content": system_content
-                                }
-                            ]
-
-                            # print("\n######### CONT ###############\n" + content_answer)
-
-                            # 2. 加入历史消息
+                            messages = [{"role": "system", "content": _grading_prompt(problem)}]
                             for each_history in problem.ai_histories.all():
                                 if each_history.history:
                                     try:
@@ -923,26 +883,14 @@ class SubmissionView(APIView):
                                     except json.JSONDecodeError:
                                         print(f"Warning: AIHistory ID {each_history.id} invalid.")
 
-                            
-                            # 3. 匹配学生代码
-                            # student_code_match = re.search(r"<-&.*?&->\s*<-&.*?&->\s*<-&(.*?)&->", content_answer, re.DOTALL)
-                            # student_code = ""
-
-                            # if student_code_match:
-                            #     student_code = student_code_match.group(1)
-                            # else:
-                            #     print(f"Warning: cannot extract student code")
-                            
                             messages.append({"role": "user", "content": content_answer})
 
-                            # 4. 构建发送的最终payload
                             payload_for_ai = {
                                 "platform": selected_key.platform,
                                 "api_key": selected_key.api_key,
                                 "messages": messages
                             }
                             
-                            # 准备连接
                             conn = http.client.HTTPConnection("localhost", 8302)
 
                             try:
@@ -956,7 +904,6 @@ class SubmissionView(APIView):
                             finally:
                                 conn.close()
 
-                            # 获得AI回复
                             assistant_reply = ""
                             
                             if status_code != 200:
@@ -967,8 +914,6 @@ class SubmissionView(APIView):
                             if content_answer and assistant_reply:
                                 problem.ai_histories.create(history = json.dumps({"role": "user", "content": content_answer}))
                                 problem.ai_histories.create(history = json.dumps({"role": "assistant", "content": assistant_reply}))
-                            
-                            print("\n######### ASSI ###############\n", json_data.get("response"))
 
                             s_match_obj = re.search(r"S:\s*(\d+)", assistant_reply)
                             i_match_obj = re.search(r"I:\s*(\d+)", assistant_reply)
@@ -978,14 +923,10 @@ class SubmissionView(APIView):
                             i_match = i_match_obj.group(1) if i_match_obj else "0"
                             n_match = n_match_obj.group(1) if n_match_obj else "Error: AI comment not found"
 
-                            # print("S"+s_match)
-                            # print("I"+i_match)
-                            
                             result["stylescore"] = s_match
                             result["implescore"] = i_match
                             comment += "代码风格分: "+s_match + "\n代码实现分: " + i_match + "\n" + n_match
 
-                
                 submission = Submission()
                 submission.content_answer = content_answer
                 submission.score = score
@@ -999,10 +940,8 @@ class SubmissionView(APIView):
                 result["comment"] = comment
 
             return Response(result, status=status.HTTP_200_OK)
-            
-            
 
-###########################################题目批改与信息获取##############################################
+
 class QuestionDetailView(APIView):
     permission_classes = [IsAuthenticated]
     
@@ -1035,7 +974,6 @@ class QuestionDetailView(APIView):
                 try:
                     this_submission = Submission.objects.filter(user=student, problem=problem).latest('submit_time')
                     submission_data = {
-                        # 获取字段值
                         'id': this_submission.id,
                         'problem_id': this_submission.problem_id,
                         'submit_time': this_submission.submit_time,
@@ -1113,8 +1051,8 @@ class QuestionDetailView(APIView):
         except:
             return Response(status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_204_NO_CONTENT)
-    
-    
+
+
 class GetAssignmentScoreView(APIView):
     
     permission_classes=[IsAuthenticated]
@@ -1177,7 +1115,7 @@ class GetAssignmentScoreView(APIView):
             except:     
                 return Response(status=status.HTTP_404_NOT_FOUND)
             
-class GetStuScoreView(APIView): #获取作业总得分
+class GetStuScoreView(APIView):
     permission_classes = [IsAuthenticated]
     
     @is_in_group
@@ -1260,17 +1198,11 @@ class RunCodeView(APIView):
         code = request.data.get('code')
         files = re.findall(r"<-&(.*?)&->", code, re.DOTALL)
 
-        # 创建临时目录
         with tempfile.TemporaryDirectory(dir=os.getcwd()+"/files/") as temp_dir:
             temp_dir_name = os.path.basename(temp_dir)
             
-            #生成代码文件
-            for i in range((len(files)-1)//2):
-                temp_file_path = os.path.join(temp_dir, files[2*(i+1)-1])
-                with open(temp_file_path, 'w', encoding='utf-8') as temp_file:
-                    temp_file.write(files[2*(i+1)])
+            _write_sources(temp_dir, files)
             
-            #识别语言，不同语言处理方式不同,现在只开发了cpp和java
             if request.data.get('space_limit') > 100000 or request.data.get('time_limit') > 100000:
                 return Response({"error":"don't allow space_limit or time_limit which is greater than 100000"}, status= status.HTTP_406_NOT_ACCEPTABLE )
 
@@ -1282,12 +1214,10 @@ class RunCodeView(APIView):
                 "stdin_data": request.data.get('standard_input') if request.data.get('standard_input') is not None else ""
             }
 
-            # 准备请求头
             headers = {
                 'Content-Type': 'application/json'
             }
 
-            # 创建连接,根据语言不同连接不同的container
             if files[0] == "cpp":
                 conn = http.client.HTTPConnection("localhost", 8001)
             elif files[0] == "java":
@@ -1297,10 +1227,8 @@ class RunCodeView(APIView):
             else:
                 return Response({"error":"language not found"},status=status.HTTP_400_BAD_REQUEST)
 
-            # 将数据转换为JSON格式
             json_data = json.dumps(data)
 
-            # 发送POST请求
             try:
                 conn.request("POST", "/sandbox/", json_data, headers)
                 response = conn.getresponse()
@@ -1311,7 +1239,6 @@ class RunCodeView(APIView):
                 print("An error occurred:", e)
             finally:
                 conn.close()
-            #检验输出
             if status_code != 200:
                 return Response({'return_value':None,
                              'output':json.dumps(json_data, indent=4),

@@ -2,7 +2,7 @@
 /* eslint-disable */
 import { defineProps, defineEmits, ref, watch } from 'vue';
 import { NDrawer, NDrawerContent, NForm, NFormItem, NInput, NButton, NSpace } from 'naive-ui';
-import { getAISettings, updateAISettings, deleteAISettings } from '@/service/api/ai';
+import { getAISettings, updateAISettings } from '@/service/api/ai';
 
 interface Props {
   rowData?: any;
@@ -24,7 +24,6 @@ const visible = defineModel<boolean>('visible', {
     default: false
 })
 
-// store form data for AI settings
 const aiFormData = ref({
   sample: '',
   sample_explanation: '',
@@ -34,20 +33,18 @@ const aiFormData = ref({
 });
 
 const saveAISettings = () => {
-  if (!props.rowData || !props.rowData.id) {
+  if (!props.rowData?.id) {
     window.$message?.error('Error: No problem ID.');
     return;
   }
 
-  // merge identity information with form data into one object
   const dataToSave = {
     course_name: props.course_name,
     homework_name: props.homework_name,
     id: props.rowData.id,
-    ...aiFormData.value // merge 5 AI fields in
+    ...aiFormData.value
   };
 
-  // call update API with one object
   updateAISettings(dataToSave).then(({ error }) => {
     if (!error) {
       window.$message?.success('Update Success!');
@@ -59,43 +56,31 @@ const saveAISettings = () => {
   });
 };
 
-// close AI settings drawer
 const closeDrawer = () => {
   emit('update:visible', false);
 };
 
-// fill data when visibility changes
-const updateFormData = () => {
-  if (props.rowData) {
-    aiFormData.value.sample = props.rowData.sample || '';
-    aiFormData.value.sample_explanation = props.rowData.sample_explanation || '';
-    aiFormData.value.style_criteria = props.rowData.style_criteria || '';
-    aiFormData.value.implement_criteria = props.rowData.implement_criteria || '';
-    aiFormData.value.additional = props.rowData.additional || '';
-  }
-};
+watch(visible, async open => {
+  if (!open || !props.rowData?.id) return;
 
-// watch for changes in 'visible'
-watch(visible, () => {
-  if (visible.value) {
-    if (props.rowData && props.rowData.id) {
-      isLoading.value = 
-      getAISettings({
-        course_name: props.course_name,
-        homework_name: props.homework_name,
-        id: props.rowData.id
-      }).then(({ data, error }) => {
-        if (!error && data) {
-          aiFormData.value.sample = data.sample || '';
-          aiFormData.value.sample_explanation = data.sample_explanation || '';
-          aiFormData.value.style_criteria = data.style_criteria || '';
-          aiFormData.value.implement_criteria = data.implement_criteria || '';
-          aiFormData.value.additional = data.additional || '';
-        }
-      }).finally(() => {
-        isLoading.value = false;
-      });
-    }
+  isLoading.value = true;
+  try {
+    const { data, error } = await getAISettings({
+      course_name: props.course_name,
+      homework_name: props.homework_name,
+      id: props.rowData.id
+    });
+    if (error || !data) return;
+
+    aiFormData.value = {
+      sample: data.sample || '',
+      sample_explanation: data.sample_explanation || '',
+      style_criteria: data.style_criteria || '',
+      implement_criteria: data.implement_criteria || '',
+      additional: data.additional || ''
+    };
+  } finally {
+    isLoading.value = false;
   }
 });
 </script>

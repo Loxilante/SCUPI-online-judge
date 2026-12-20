@@ -21,13 +21,10 @@ ai_platforms = {
         "base_url": "https://api.deepseek.com/v1",
         "model": "deepseek-reasoner"
     },
-    #  Gemini 采用原生 SDK
     "Gemini": {
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
         "model": "gemini-2.5-pro-preview-06-05"
     },
-    #  Claude 暂时采用OpenAI SDK
-    #  Anthropic 原生SDK 待开发
     "Claude": {
         "base_url": "https://api.anthropic.com/v1",
         "model": "claude-opus-4-20250514"
@@ -36,7 +33,6 @@ ai_platforms = {
         "base_url": "https://api.x.ai/v1",
         "model": "grok-3-latest"
     },
-    #  Doubao 采用原生 SDK
     "Doubao": {
         "base_url": "https://ark.cn-beijing.volces.com/api/v3",
         "model": "doubao-seed-1.6-thinking"
@@ -56,11 +52,8 @@ ai_platforms = {
 }
 
 def convert_messages_for_gemini(messages):
-    full_prompt_text = ""
-    for msg in messages:
-        if "content" in msg:
-            full_prompt_text += f"{msg['role']}: {msg['content']}\n\n"
-    return full_prompt_text
+    return "".join(f"{msg['role']}: {msg['content']}\n\n" for msg in messages if "content" in msg)
+
 
 class AiGrading(APIView):
     def post(self, request):
@@ -96,7 +89,7 @@ class AiGrading(APIView):
                 response = client.chat.completions.create(
                     model=model,
                     messages=messages,
-                    temperature=0.4, # 更理性
+                    temperature=0.4,
                     max_tokens=15000
                 )
 

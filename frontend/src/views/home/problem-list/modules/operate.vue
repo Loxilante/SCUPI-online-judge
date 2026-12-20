@@ -28,18 +28,10 @@ defineOptions({
   name: 'MenuOperateDrawer'
 });
 
-/**
- * the type of operation
- *
- * - add: add user
- * - edit: edit user
- */
 export type OperateType = 'add' | 'edit';
 
 interface Props {
-  /** the type of operation */
   operateType: OperateType;
-  /** the edit row data */
   rowData?: any;
   course_name?: any;
   homework_name?: any;
@@ -173,7 +165,6 @@ async function handleSubmit() {
   await validate();
   const resolveItem = resolveContentProblem(model.type, model.content_problem,model.stem);
   if (props.operateType === 'add') {
-    // request
     addProblemByHomework({ course_name: props.course_name, home_work: props.homework_name }, [
       {
         ...model,
@@ -222,9 +213,6 @@ async function handleSubmit() {
     });
   }
 }
-// const handleUploadImage = (data:any)=>{
-
-// }
 const handleRemove = (data: any) => {
   if (data.file.id) {
     removeImage({
@@ -245,10 +233,9 @@ watch(visible, () => {
 
     getAPIKeys().then(({ data, error }) => {
       if (!error && data) {
-        // 将从API返回的数据格式化为 NSelect 需要的 { label, value } 格式
         userAPIKeyOptions.value = data.map(apikey => ({
-          label: `${apikey.platform} - ${apikey.name || 'Default'}`, // 例如 "DeepSeek - 我的备用Key"
-          value: apikey.id // value 应该是 apikey 的唯一ID
+          label: `${apikey.platform} - ${apikey.name || 'Default'}`,
+          value: apikey.id
         }));
       }
     });

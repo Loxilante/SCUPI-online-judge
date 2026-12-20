@@ -13,18 +13,10 @@ defineOptions({
   name: 'MenuOperateDrawer'
 });
 
-/**
- * the type of operation
- *
- * - add: add user
- * - edit: edit user
- */
 export type OperateType = 'add' | 'edit';
 
 interface Props {
-  /** the type of operation */
   operateType: OperateType;
-  /** the edit row data */
   rowData?: any;
 }
 

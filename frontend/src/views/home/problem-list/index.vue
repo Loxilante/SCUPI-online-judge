@@ -161,7 +161,6 @@ function handleAdd() {
 
 const checkedRowKeys = ref<string[]>([]);
 
-/** the editing row data */
 const editingData = ref<any>(null);
 
 function handleEdit(id: string) {
@@ -179,7 +178,6 @@ onMounted(() => {
           homeworkDetail.value = item;
           interval = setInterval(() => {
             const remain = Number(new Date(homeworkDetail.value.due_date)) - Number(new Date());
-            // 计算时间
             const seconds = Math.floor((remain / 1000) % 60);
             const minutes = Math.floor((remain / 1000 / 60) % 60);
             const hours = Math.floor((remain / (1000 * 60 * 60)) % 24);
@@ -196,9 +194,6 @@ onUnmounted(() => {
   interval = null;
 });
 const formatDate = (date: any) => moment(date).format('YYYY-MM-DD');
-// watch(selected_coursename, () => {
-//   _getCourseList();
-// });
 
 async function handleDelete(id: string) {
   removeQuestion(route.query.course_name, route.query.homework_name, id).then(() => {

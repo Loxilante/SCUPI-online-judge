@@ -26,11 +26,6 @@ const { columns, filteredColumns, data, loading, getData } = useTable<any, typeo
     };
   },
   columns: () => [
-    // {
-    //   type: 'selection',
-    //   align: 'center',
-    //   width: 48
-    // },
     {
       key: 'course_name',
       title: 'Course Name',
@@ -79,7 +74,6 @@ function handleAdd() {
 
 const checkedRowKeys = ref<string[]>([]);
 
-/** the editing row data */
 const editingData = ref<any>(null);
 
 function handleEdit(course_name: string) {

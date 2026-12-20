@@ -79,7 +79,6 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
 });
 const checkedRowKeys = ref<string[]>([]);
 
-/** the editing row data */
 const editingData = ref<any>(null);
 
 watch((route as any).query.course_name, () => {

@@ -15,11 +15,9 @@ class CourseSerializer(serializers.Serializer):
     students_list = serializers.ListField(child=serializers.CharField(max_length=20))
 
 
-# 序列化器还有预留位
 class GroupSerializer(serializers.Serializer):
     course_name = serializers.CharField(source='name', max_length=100)
 
-# 序列化器还有预留位
 class UserSerializers(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -38,7 +36,6 @@ class CourseView(APIView):
         """
         this_user = User.objects.filter(username=request.session.get('username')).first()
         if this_user.groups.filter(name="administrator").exists():
-            # 只有管理员能创建班级
             serializer = CourseSerializer(data=request.data)
             if serializer.is_valid():
                 course = serializer.validated_data
@@ -72,7 +69,6 @@ class CourseView(APIView):
         """
         this_user = User.objects.filter(username=request.session.get('username')).first()
         if this_user.groups.filter(name="administrator").exists():
-            # 只有管理员可以删除课程
             course_name = request.data.get('course_name')
             if course_name is not None and course_name != 'teacher' and course_name != 'student' and course_name != 'administrator':
                 try:
@@ -97,7 +93,6 @@ class CourseView(APIView):
         api编号：11
         """
         if request.session.get('role') == 'administrator':
-            #只有管理员能编辑班级成员
 
             serializer = CourseSerializer(data=request.data)
             if serializer.is_valid():
@@ -160,7 +155,6 @@ class CourseView(APIView):
                 return Response({"error": "course not exist"}, status=status.HTTP_400_BAD_REQUEST)
             if course is None or (not this_user.groups.filter(name=course_name).exists() and request.session.get(
                     'role') != 'administrator'):
-                # 课程不存在或（用户不在课程中且用户不是管理员）
                 return Response({"error": "You don't have permission to visit this course"},
                                 status=status.HTTP_403_FORBIDDEN)
 
@@ -179,7 +173,6 @@ class CourseView(APIView):
             serializer = GroupSerializer(course_name, many=True)
             return Response(serializer.data, status=status.HTTP_200_OK)
 
-#########################消息系统########################################
 """消息系统
     消息系统不是聊天室，其类似于邮件，可以实现用户的单对单，但对多信息的发送
     

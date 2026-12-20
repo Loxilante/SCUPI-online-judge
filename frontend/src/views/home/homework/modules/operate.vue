@@ -8,18 +8,10 @@ defineOptions({
   name: 'MenuOperateDrawer'
 });
 
-/**
- * the type of operation
- *
- * - add: add user
- * - edit: edit user
- */
 export type OperateType = 'add' | 'edit';
 
 interface Props {
-  /** the type of operation */
   operateType: OperateType;
-  /** the edit row data */
   rowData?: any;
   course_name?: any;
 }
@@ -91,7 +83,6 @@ function closeDrawer() {
 async function handleSubmit() {
   await validate();
   if (props.operateType === 'add') {
-    // request
     addHomeworkToCourse(props.course_name, {
       ...model,
       due_date: new Date(model.due_date),
@@ -103,7 +94,6 @@ async function handleSubmit() {
       }
     });
   } else {
-    // request
     updateHomeworkToCourse(props.course_name, {
       ...model,
       due_date: new Date(model.due_date),

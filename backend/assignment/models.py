@@ -54,7 +54,6 @@ class Problem(models.Model):
     
     allow_ai = models.BooleanField(default=False)
     selected_key = models.ForeignKey(APIKey, on_delete=models.SET_NULL, null=True, blank=True)
-    # prompt相关
     sample = models.TextField(null=True, blank=True)
     sample_explanation = models.TextField(null=True, blank=True)
     style_criteria = models.TextField(null=True, blank=True)
@@ -72,7 +71,6 @@ class Submission(models.Model):
     content_answer = models.TextField()
     score = models.IntegerField(null=True, blank=True)
     comment = models.TextField(null=True, blank=True)
-    # AI判题得分
     stylescore = models.IntegerField(null=True, blank=True)
     implescore = models.IntegerField(null=True, blank=True)
     
@@ -91,7 +89,6 @@ class Image(models.Model):
     image = models.ImageField(upload_to='images/')
     
     def delete(self, *args, **kwargs):
-        # 删除文件系统中的文件
         if self.image:
             image_path = os.path.join(settings.MEDIA_ROOT, self.image.name)
             if os.path.isfile(image_path):

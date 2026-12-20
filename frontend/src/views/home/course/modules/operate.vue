@@ -8,18 +8,10 @@ defineOptions({
   name: 'MenuOperateDrawer'
 });
 
-/**
- * the type of operation
- *
- * - add: add user
- * - edit: edit user
- */
 export type OperateType = 'add' | 'edit';
 
 interface Props {
-  /** the type of operation */
   operateType: OperateType;
-  /** the edit row data */
   rowData?: any;
 }
 
@@ -101,14 +93,12 @@ function closeDrawer() {
 async function handleSubmit() {
   await validate();
   if (props.operateType === 'add') {
-    // request
     addCourse(model).then(() => {
       window.$message?.success($t('Add Success!'));
       closeDrawer();
       emit('submitted');
     });
   } else {
-    // request
     updateCourse(origin_course_name.value, model).then(() => {
       window.$message?.success($t('Update Success!'));
       closeDrawer();

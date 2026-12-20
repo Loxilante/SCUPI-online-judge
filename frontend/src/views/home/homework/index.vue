@@ -108,7 +108,6 @@ function handleAdd() {
 }
 const checkedRowKeys = ref<string[]>([]);
 
-/** the editing row data */
 const editingData = ref<any>(null);
 
 function handleEdit(name: string) {

@@ -27,12 +27,10 @@ for file in files:
         "stdin_data":"running"
     }
 
-    # 准备请求头
     headers = {
         'Content-Type': 'application/json'
     }
 
-    # 创建连接,根据语言不同连接不同的container
     if file == "cpp_test":
         conn = http.client.HTTPConnection("localhost", 8001)
     elif file == "java_test":
@@ -40,10 +38,8 @@ for file in files:
     elif file == "others":
         pass
 
-    # 将数据转换为JSON格式
     json_data = json.dumps(data)
 
-    # 发送POST请求
     try:
         conn.request("POST", "/sandbox/", json_data, headers)
         response = conn.getresponse()
@@ -56,7 +52,6 @@ for file in files:
            
     finally:
         conn.close()
-    #检验输出
     if status_code != 200:
         restart(file)
         continue

@@ -153,7 +153,6 @@ class UserView(APIView):
                 return Response({"error": "Invalid username"}, status=status.HTTP_400_BAD_REQUEST)
             if str(username) == str(this_user.username) or this_user.groups.filter(
                     name="teacher").exists() or this_user.groups.filter(name="administrator").exists():
-                # 只有本人或者是老师或者是管理员才能查看;
 
                 serializer = UserSerializers(user)
                 return Response(serializer.data, status=status.HTTP_200_OK)
@@ -163,7 +162,6 @@ class UserView(APIView):
         else:
             if this_user.groups.filter(name="teacher").exists() or this_user.groups.filter(
                     name="administrator").exists():
-                # 只有老师或者是管理员才能查看所有用户
                 users = User.objects.all()
                 serializer = UserSerializers(users, many=True)
                 return Response(serializer.data, status=status.HTTP_200_OK)
@@ -183,7 +181,6 @@ class UserView(APIView):
         user = User.objects.filter(username=username).first()
 
         if str(username) == str(this_user.username) or this_user.groups.filter(name="administrator").exists():
-            # 只有本人或者是管理员才能修改
             if not user:
                 return Response({"error": "Invalid username"}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -222,7 +219,6 @@ class UserView(APIView):
         """
         this_user = User.objects.filter(username=request.session.get('username')).first()
         if this_user.groups.filter(name="administrator").exists():
-            # 只有管理员可以创建用户
             try:
                 user = User.objects.create_user(username=request.data.get('new_username'),
                                                 password=request.data.get('new_user_password'),
@@ -248,7 +244,6 @@ class UserView(APIView):
         else:
             return Response({"error": "You don't have permission to create user"}, status=status.HTTP_403_FORBIDDEN)
 
-            # 删除用户
 
     def delete(self, request, *args, **kwargs):
         """
@@ -259,7 +254,6 @@ class UserView(APIView):
         """
         this_user = User.objects.filter(username=request.session.get('username')).first()
         if this_user.groups.filter(name="administrator").exists():
-            # 只有管理员可以删除用户
             try:
                 user = User.objects.get(username=request.data.get('delete_username'))
             except User.DoesNotExist:

@@ -28,20 +28,16 @@ class cppView(APIView):
         time_limit_in_ms = request.data.get('time_limit_in_ms')
         stdin_data = request.data.get('stdin_data')
         try:
-            # 检查源文件目录是否存在
             if not os.path.exists(source_dir):
                 return Response({"error":f"Source directory '{source_dir}' not found."}, status=status.HTTP_400_BAD_REQUEST)
 
-            # 搜索 .cpp 和 .h 文件
             cpp_files = [os.path.join(source_dir, f) for f in os.listdir(source_dir) if f.endswith('.cpp') or f.endswith('.h')]
 
             if not cpp_files:
                 return Response({"error":"No .cpp or .h files found in the source directory."}, status=status.HTTP_400_BAD_REQUEST)
 
-            # 构建编译命令
             compile_command = ["g++"] + cpp_files + ["-o", output_exe]
 
-            # 执行编译命令
             subprocess.run(compile_command, check=True)
 
         except subprocess.CalledProcessError as cpe_error:
@@ -52,7 +48,6 @@ class cppView(APIView):
             output = re.findall(r"<-&(.*?)&->", output, re.DOTALL)
             
 
-            # 打印输出和运行信息
             return Response({"Status":output[0],
                             "Runtime":output[1],
                             "Runspace":output[2],

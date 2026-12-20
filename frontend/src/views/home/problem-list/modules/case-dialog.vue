@@ -5,11 +5,6 @@ import { ArchiveOutline as ArchiveIcon } from '@vicons/ionicons5';
 import { useFormRules, useNaiveForm } from '@/hooks/common/form';
 // @ts-ignore
 import Editor from '@/components/custom/aceEditor.vue';
-// import {
-//   addProblemByHomework,
-//   updateProblemByHomework,
-//   uploadImage
-// } from '@/service/api/course';
 // @ts-ignore
 import List from './List.vue';
 // @ts-ignore
@@ -21,16 +16,9 @@ defineOptions({
   name: 'MenuOperateDrawer'
 });
 
-/**
- * the type of operation
- *
- * - add: add user
- * - edit: edit user
- */
 export type OperateType = 'add' | 'edit';
 
 interface Props {
-  /** the edit row data */
   rowData?: any;
   course_name?: any;
   title?: any;

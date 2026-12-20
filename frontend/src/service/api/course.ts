@@ -1,5 +1,6 @@
 /* eslint-disable */
 import { request } from '../request';
+
 export function getCourseList() {
   return request<any>({
     url: '/home/',
@@ -7,12 +8,6 @@ export function getCourseList() {
   });
 }
 
-/**
- * 根据班级获取作业
- *
- * @param data
- * @returns
- */
 export function getHomeworkByCourse(data: { coursename: any }) {
   return request<any>({
     url: `/home/${data.coursename}/`,
@@ -20,12 +15,6 @@ export function getHomeworkByCourse(data: { coursename: any }) {
   });
 }
 
-/**
- * 为某班级添加作业
- *
- * @param data
- * @returns
- */
 export function addHomeworkToCourse(
   coursename: string,
   data: {
@@ -41,13 +30,6 @@ export function addHomeworkToCourse(
   });
 }
 
-/**
- * 修改作业
- *
- * @param coursename
- * @param data
- * @returns
- */
 export function updateHomeworkToCourse(
   coursename: string,
   data: {
@@ -63,13 +45,6 @@ export function updateHomeworkToCourse(
   });
 }
 
-/**
- * 删除作业
- *
- * @param coursename
- * @param data
- * @returns
- */
 export function removeHomeworkToCourse(coursename: string, name: string) {
   return request<any>({
     url: `/home/${coursename}/`,
@@ -80,12 +55,6 @@ export function removeHomeworkToCourse(coursename: string, name: string) {
   });
 }
 
-/**
- * 添加班级
- *
- * @param data
- * @returns
- */
 export function addCourse(data: { course_name: string; students_list: string[] }) {
   return request<any>({
     url: '/home/',
@@ -94,12 +63,6 @@ export function addCourse(data: { course_name: string; students_list: string[] }
   });
 }
 
-/**
- * 修改班级
- *
- * @param course_name
- * @returns
- */
 export function updateCourse(
   course_name: string,
   data: {
@@ -119,7 +82,7 @@ export function updateCourse(
 
 export function removeCourse(course_name: string) {
   return request<any>({
-    url: `/home/`,
+    url: '/home/',
     method: 'delete',
     data: {
       course_name
@@ -131,7 +94,7 @@ export function getStudentList() {
   return request<any>({
     url: '/home/user/',
     method: 'get',
-    roles:'level2'
+    roles: 'level2'
   });
 }
 
@@ -142,13 +105,6 @@ export function getStudentListByCourseName(course_name: string) {
   });
 }
 
-/**
- * 根据作业得到题目列表
- *
- * @param course_name
- * @param home_work
- * @returns
- */
 export function getProblemByHomework(data: { course_name: any; home_work: any }) {
   return request<any>({
     url: `/home/${data.course_name}/${data.home_work}/`,
@@ -220,26 +176,15 @@ export function getProblemDetail(data: { course_name: any; home_work: any; id: a
     }
   });
 }
-/**
- * 运行代码接口
- *
- * @param data
- * @returns
- */
+
 export function runcode(data: any) {
   return request<any>({
-    url: `/runcode/`,
+    url: '/runcode/',
     method: 'post',
     data
   });
 }
 
-/**
- * 代码提交接口
- *
- * @param data
- * @returns
- */
 export function codeSubmit(data: any) {
   return request<any>({
     url: `/home/${data.course_name}/${data.homework_name}/submit/`,
@@ -283,9 +228,9 @@ export function viewSubmissionRecord(data: any) {
 
 export function getAllUsers(data: any) {
   return request<any>({
-    url: `/home/user/`,
+    url: '/home/user/',
     method: 'get',
-    roles:'level2'
+    roles: 'level2'
   });
 }
 
@@ -293,14 +238,13 @@ export function getCourseUsers(courseName: any) {
   return request<any>({
     url: `/home/${courseName}/member/`,
     method: 'get',
-    roles:'level2'
+    roles: 'level2'
   });
 }
 
-
 export function createUser(data: any) {
   return request<any>({
-    url: `/home/user/`,
+    url: '/home/user/',
     method: 'post',
     data
   });
@@ -326,7 +270,7 @@ export function updateUser(data: any) {
 
 export function removeUser(username:string) {
   return request<any>({
-    url: `/home/user/`,
+    url: '/home/user/',
     method: 'delete',
     data:{
       delete_username:username
@@ -355,7 +299,6 @@ export function getHomeworkByStudenetIdRecords(data:any) {
   });
 }
 
-
 export function commentForQuestion(data:any,params:any) {
   return request<any>({
     url: `/home/${data.course_name}/${data.homework_name}/${data.id}/`,
@@ -363,7 +306,6 @@ export function commentForQuestion(data:any,params:any) {
     data:params
   });
 }
-
 
 export function removeCommentForQuestion(data:any,params:any) {
   return request<any>({
