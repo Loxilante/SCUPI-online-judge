@@ -1,12 +1,10 @@
 <script setup lang="ts">
 /* eslint-disable */
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useSvgIconRender } from '@sa/hooks';
 import { useAuthStore } from '@/store/modules/auth';
 import { useRouterPush } from '@/hooks/common/router';
 import { $t } from '@/locales';
-//@ts-ignore
-import Operate from './operate.vue'
 //@ts-ignore
 import SvgIcon from '@/components/custom/svg-icon.vue';
 import { useTabStore } from '@/store/modules/tab';
@@ -14,7 +12,6 @@ import { useTabStore } from '@/store/modules/tab';
 defineOptions({
   name: 'UserAvatar'
 });
-const drawerVisible = ref(false)
 const authStore = useAuthStore();
 const { routerPushByKey, toLogin } = useRouterPush();
 const { SvgIconVNode } = useSvgIconRender(SvgIcon);
@@ -51,7 +48,7 @@ function logout() {
     positiveText: $t('common.confirm'),
     negativeText: $t('common.cancel'),
     onPositiveClick: () => {
-      authStore.resetStore();
+      authStore.logout();
       setTimeout(()=>{
         clearTabs();
         clearCacheTabs();
@@ -82,7 +79,6 @@ function handleDropdown(key: any) {
       </ButtonIcon>
     </div>
   </NDropdown>
-  <Operate operate-type="edit" :rowData="{username:authStore.userInfo.username}" v-model:visible="drawerVisible"></Operate>
   </div>
 </template>
 

@@ -5,11 +5,6 @@ import { ArchiveOutline as ArchiveIcon } from '@vicons/ionicons5';
 import { useFormRules, useNaiveForm } from '@/hooks/common/form';
 // @ts-ignore
 import Editor from '@/components/custom/aceEditor.vue';
-// import {
-//   addProblemByHomework,
-//   updateProblemByHomework,
-//   uploadImage
-// } from '@/service/api/course';
 // @ts-ignore
 import List from './List.vue';
 // @ts-ignore
@@ -32,9 +27,7 @@ export type OperateType = 'add' | 'edit';
 interface Props {
   /** the edit row data */
   rowData?: any;
-  course_name?: any;
-  title?: any;
-  homework_name?: any;
+  homework: HomeworkRef;
 }
 const operateType = ref("add")
 
@@ -56,7 +49,9 @@ const imageList: any = ref([]);
 const visible = defineModel<boolean>('visible', {
   default: false
 });
-import { createCodeCase, queryCodeCase,removeCodeCase } from '@/service/api';
+import { createCodeCase, queryCodeCase, removeCodeCase, updateCodeCase } from '@/service/api';
+import type { HomeworkRef } from '@/service/api/types';
+const problemRef = computed(() => ({ ...props.homework, id: props.rowData.id }));
 const { formRef, validate, restoreValidation } = useNaiveForm();
 const { defaultRequiredRule } = useFormRules();
 
@@ -95,7 +90,11 @@ function handleUpdateModelWhenEdit() {
   isLoading.value = true;
   operateType.value = 'add';
 
-  queryCodeCase({ course_name: props.course_name, homework_name: props.homework_name, id: props.rowData.id })
+  // 没有测试用例时也要重置，否则会残留上一道题目的内容
+  panelsRef.value = [{ label: 1, model: createDefaultModel() }];
+  valueRef.value = 1;
+
+  queryCodeCase(problemRef.value)
     .then(({data}) => {
       let panels:any[] = [];
       if(data && data.length > 0){
@@ -124,7 +123,7 @@ async function handleSubmit() {
   let paramsWithoutId = panelsRef.value.filter((item:any)=>!item.model.id).map((item) => item.model)
   let notSubmit = true;
   if(paramsWithId.length > 0){
-    createCodeCase({ course_name: props.course_name, homework_name: props.homework_name, params:paramsWithId, id: props.rowData.id,isUpdate:true}).then(({ error }) => {
+    updateCodeCase(problemRef.value, paramsWithId).then(({ error }) => {
       if (!error) {
         closeDrawer();
         if(notSubmit){
@@ -136,7 +135,7 @@ async function handleSubmit() {
     });
   }
   if(paramsWithoutId.length > 0){
-    createCodeCase({ course_name: props.course_name, homework_name: props.homework_name, params:paramsWithoutId, id: props.rowData.id,isUpdate:false }).then(({ error }) => {
+    createCodeCase(problemRef.value, paramsWithoutId).then(({ error }) => {
       if (!error) {
         closeDrawer();
         if(notSubmit){
@@ -159,7 +158,7 @@ const handleClose = (name: number) => {
   if (!~nameIndex) return
   let item = panels.splice(nameIndex, 1)
   if(item && item[0].model.id){
-    removeCodeCase({ course_name: props.course_name, homework_name: props.homework_name, id: props.rowData.id },item[0].model.id)
+    removeCodeCase(problemRef.value, item[0].model.id)
   }
   if (name === valueRef.value) {
     valueRef.value = panels[Math.min(nameIndex, panels.length - 1)].label
@@ -192,10 +191,10 @@ watch(visible, () => {
           <n-tabs style="height:100%" v-model:value="valueRef" type="card" :addable="addableRef" :closable="closableRef"
             tab-style="min-width: 80px;" @close="handleClose" @add="handleAdd">
             <n-tab-pane style="height:100%" v-for="panel in panelsRef" :key="panel.label" :name="panel.label">
-              <NFormItem label="Space Limit" path="space_limit">
+              <NFormItem label="Space Limit (KB)" path="space_limit">
                 <NInput v-model:value="panel.model.space_limit" placeholder="Please Enter Space Limit" />
               </NFormItem>
-              <NFormItem label="Time Limit" path="time_limit">
+              <NFormItem label="CPU Time Limit (ms)" path="time_limit">
                 <NInput v-model:value="panel.model.time_limit" placeholder="Please Enter Time Limit" />
               </NFormItem>
               <NFormItem label="Command Line Arguments" path="time_limit">

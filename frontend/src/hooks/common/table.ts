@@ -5,8 +5,7 @@ import type { TableColumnGroup } from 'naive-ui/es/data-table/src/interface';
 import { useBoolean, useLoading } from '@sa/hooks';
 import { useAppStore } from '@/store/modules/app';
 import { $t } from '@/locales';
-import { levelMap } from '@/service/request';
-import { getUserInfo } from '@/store/modules/auth/shared';
+import { hasPermission } from '@/store/modules/auth/shared';
 
 type BaseData = Record<string, unknown>;
 
@@ -181,9 +180,8 @@ function useTableColumn<TableData extends BaseData, CustomColumnKey = never>(
 
   function getFilteredColumns(aColumns: TableColumn<TableData, CustomColumnKey>[]) {
     const cols: FilteredColumn[] = [];
-    const userInfo = getUserInfo();
     aColumns.forEach((column: any) => {
-      if (!column.p || (column.p && levelMap[column.p].includes(userInfo.roles.join(',')))) {
+      if (!column.p || hasPermission(column.p)) {
         if (column.type === undefined) {
           cols.push({
             key: column.key as string,

@@ -1,56 +1,29 @@
 import { request } from '../request';
+import type { LoginResult, User } from './types';
+import { userUrl } from './url';
 
-/**
- * Login
- *
- * @param mobile User name
- * @param password Password
- */
 export function fetchLogin(username: string, password: string) {
-  return request<any>({
-    url: '/login/',
-    method: 'post',
-    data: {
-      username,
-      password
-    }
-  });
+  return request<LoginResult>({ url: '/login/', method: 'post', data: { username, password } });
 }
 
-/** Get user info */
-export function fetchGetUserInfo(userName: string) {
-  return request<any>({
-    url: `/home/user/${userName}/`,
-    method: 'get'
-  });
+/** 使 refresh token 失效 */
+export function fetchLogout(refresh: string) {
+  return request({ url: '/logout/', method: 'post', data: { refresh } });
 }
 
-/**
- * Refresh token
- *
- * @param refreshToken Refresh token
- */
-export function fetchRefreshToken(refreshToken: string) {
-  return request<any>({
-    url: '/refresh/',
-    method: 'post',
-    data: {
-      refresh: refreshToken
-    }
-  });
+export function fetchRefreshToken(refresh: string) {
+  return request<{ access: string }>({ url: '/refresh/', method: 'post', data: { refresh } });
 }
 
-/**
- * @param data 修改密码
- * @returns
- */
-export function changeUserPwd(data: { old_password: string; new_password: string; username: string }) {
-  return request<any>({
-    url: `/home/user/${data.username}/`,
+export function fetchGetUserInfo(username: string) {
+  return request<User>({ url: userUrl(username), method: 'get' });
+}
+
+/** 修改密码。成功后该用户已有的 token 全部失效，需要重新登录 */
+export function changeUserPwd(data: { username: string; old_password: string; new_password: string }) {
+  return request({
+    url: userUrl(data.username),
     method: 'put',
-    data: {
-      old_password: data.old_password,
-      new_password: data.new_password
-    }
+    data: { old_password: data.old_password, new_password: data.new_password }
   });
 }

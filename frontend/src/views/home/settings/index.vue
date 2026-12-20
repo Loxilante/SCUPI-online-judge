@@ -2,17 +2,10 @@
 import { ref, reactive, onMounted, computed, h } from 'vue';
 import { NCard, NForm, NFormItem, NInput, NButton, NSpace, useMessage, NTabs, NTabPane, NDataTable, NPopconfirm, NDrawer, NDrawerContent, NFlex, NSelect } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
-import { fetchGetUserInfo, changeUserPwd } from '@/service/api/auth';
+import { changeUserPwd } from '@/service/api/auth';
+import type { APIKey } from '@/service/api/types';
 import { useAuthStore } from '@/store/modules/auth';
 import { getAPIKeys, addAPIKey, updateAPIKey, deleteAPIKey } from '@/service/api';
-
-type APIKey = {
-    id: number;
-    platform: string;
-    name: string;
-    key_display: string;
-    created_time: string;
-};
 
 const platformOptions = [
   'ChatGPT', 'DeepSeek', 'Gemini', 'Claude', 'Grok', 'Doubao', 'KIMI', 'Qwen', 'Hunyuan'
@@ -54,13 +47,9 @@ async function handlePasswordChange() {
     });
 
     if (!error) {
-        message.success('Password successfully changed.')
-        passwordForm.old_password = '';
-        passwordForm.new_password = '';
-        passwordForm.confirm_password = '';
-    }
-    else {
-        message.error('Failed to change password. Please check if the old password is correct.')
+        // 修改密码后已有的登录全部失效
+        message.success('Password successfully changed. Please log in again.')
+        await authStore.resetStore();
     }
 }
 
@@ -92,9 +81,6 @@ async function handleAddNewAPIKey() {
         addAPIKeyForm.api_key = '';
         fetchAPIKeyList();
     }
-    else {
-        message.error('Failed to add new API key.');
-    }
 }
 
 const showEditDrawer = ref(false);
@@ -121,8 +107,7 @@ async function handleUpdateAPIKey() {
     return;
   }
 
-  const payload: { id: number; password: string; name?: string; platform?: string; api_key?: string } = {
-    id: editingAPIKey.value.id,
+  const payload: Parameters<typeof updateAPIKey>[1] = {
     password: editAPIKeyForm.password,
     name: editAPIKeyForm.name,
     platform: editAPIKeyForm.platform
@@ -132,15 +117,12 @@ async function handleUpdateAPIKey() {
     payload.api_key = editAPIKeyForm.api_key;
   }
 
-  const { error } = await updateAPIKey(payload);
+  const { error } = await updateAPIKey(editingAPIKey.value.id, payload);
 
   if (!error) {
     message.success('API key updated successfully.');
     showEditDrawer.value = false;
     fetchAPIKeyList();
-  }
-  else {
-    message.error('Failed to update. Please check the password.');
   }
 }
 
@@ -149,17 +131,12 @@ async function handleDeleteAPIKey() {
     message.error('You need to enter your password to delete the API key.');
     return;
   }
-  const { error } = await deleteAPIKey({
-    id: editingAPIKey.value.id,
-    password: editAPIKeyForm.password
-  });
+  const { error } = await deleteAPIKey(editingAPIKey.value.id, editAPIKeyForm.password);
 
   if (!error) {
     message.success('API key deleted successfully.');
     showEditDrawer.value = false;
     fetchAPIKeyList();
-  } else {
-    message.error('Failed to delete. Please check the password.');
   }
 }
 

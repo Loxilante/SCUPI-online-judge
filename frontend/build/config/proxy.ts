@@ -11,29 +11,17 @@ export function createViteProxy(env: Env.ImportMeta) {
 
   if (!isEnableHttpProxy) return undefined;
 
-  const { baseURL, otherBaseURL } = createServiceConfig(env);
+  const { baseURL } = createServiceConfig(env);
 
-  const defaultProxyPattern = createProxyPattern();
+  const proxyPattern = createProxyPattern();
 
   const proxy: Record<string, ProxyOptions> = {
-    [defaultProxyPattern]: {
+    [proxyPattern]: {
       target: baseURL,
       changeOrigin: true,
-      rewrite: path => path.replace(new RegExp(`^${defaultProxyPattern}`), '')
+      rewrite: path => path.replace(new RegExp(`^${proxyPattern}`), '')
     }
   };
 
-  const otherURLEntries = Object.entries(otherBaseURL);
-
-  for (const [key, url] of otherURLEntries) {
-    const proxyPattern = createProxyPattern(key as App.Service.OtherBaseURLKey);
-
-    proxy[proxyPattern] = {
-      target: url,
-      changeOrigin: true,
-      rewrite: path => path.replace(new RegExp(`^${proxyPattern}`), '')
-    };
-  }
-  console.log(proxy);
   return proxy;
 }

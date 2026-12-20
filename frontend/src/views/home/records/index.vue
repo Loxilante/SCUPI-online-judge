@@ -1,22 +1,21 @@
 <script setup lang="tsx">
 /* eslint-disable */
-import { ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useBoolean } from '@sa/hooks';
 import { getQuestionRecords } from '@/service/api';
 import { useAppStore } from '@/store/modules/app';
 import { useTable } from '@/hooks/common/table';
+import { useCourseRoute } from '@/hooks/common/course-route';
 import { $t } from '@/locales';
 //@ts-ignore
-import MenuOperateDrawer, { type OperateType } from '@/views/home/submission-detail/modules/operate.vue';
+import MenuOperateDrawer from '@/views/home/submission-detail/modules/operate.vue';
 import { NButton } from 'naive-ui';
 const appStore = useAppStore();
 const { bool: drawerVisible, setTrue: openDrawer } = useBoolean();
-const route = useRoute();
-const operateType = ref<OperateType>('add');
+const { problemRef } = useCourseRoute();
 
 function handleEdit(row:any) {
-  operateType.value = 'edit';
   editingData.value = row;
   openDrawer();
 }
@@ -35,7 +34,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       total: list.length
     };
   },
-  apiParams: { course_name: route.query.course_name, homework_name: route.query.homework_name, id: route.query.problemId },
+  apiParams: problemRef.value,
   columns: () => [
     {
       key: 'first_name',
@@ -56,18 +55,36 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       align: 'center'
     },
     {
+      key: 'stylescore',
+      title: 'AI Style',
+      width: 60,
+      align: 'center'
+    },
+    {
+      key: 'implescore',
+      title: 'AI Implementation',
+      width: 80,
+      align: 'center'
+    },
+    {
+      key: 'status',
+      title: 'Status',
+      width: 80,
+      align: 'center'
+    },
+    {
       key: 'operate',
       title: $t('common.operate'),
       align: 'center',
       width: 150,
       render: (row: any) => (
         <div class="flex-center justify-end gap-8px">
-          <NButton onClick={()=>{
+          <NButton disabled={!row.id} onClick={()=>{
             handleEdit(row)
           }} type="primary" ghost size="small">
             {'Comment'}
           </NButton>
-          <RouterLink to={`/home/submission-detail?course_name=${route.query.course_name}&homework_name=${route.query.homework_name}&problemId=${route.query.problemId}&username=${row.username}`}>
+          <RouterLink to={{ path: '/home/submission-detail', query: submissionQuery(row.username) }}>
             <NButton type="primary" ghost size="small">
               {'Submission Detail'}
             </NButton>
@@ -77,14 +94,15 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
     }
   ]
 });
+function submissionQuery(username: string) {
+  const { id, ...homework } = problemRef.value;
+  return { ...homework, problemId: id, username };
+}
+
 const checkedRowKeys = ref<string[]>([]);
 
 /** the editing row data */
 const editingData = ref<any>(null);
-
-watch((route as any).query.course_name, () => {
-  getData();
-});
 </script>
 
 <template>
@@ -97,8 +115,8 @@ watch((route as any).query.course_name, () => {
       <NDataTable v-model:checked-row-keys="checkedRowKeys" :columns="columns" :data="data" size="small"
         :flex-height="!appStore.isMobile" :scroll-x="900" :loading="loading" :row-key="item => item.id"
         class="sm:h-full" />
-      <MenuOperateDrawer v-model:visible="drawerVisible" :course_name="route.query.course_name"
-        :operate-type="operateType" :row-data="editingData" @submitted="getData" />
+      <MenuOperateDrawer v-model:visible="drawerVisible" :problem="problemRef" :submission="editingData"
+        @submitted="getData" />
     </NCard>
   </div>
 </template>

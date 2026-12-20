@@ -2,7 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useFormRules, useNaiveForm } from '@/hooks/common/form';
 import { $t } from '@/locales';
-import { addCourse, getStudentList, getStudentListByCourseName, updateCourse } from '@/service/api/course';
+import { addCourse, getAllUsers, getCourseUsers, updateCourse } from '@/service/api/course';
+import { hasPermission } from '@/store/modules/auth/shared';
 
 defineOptions({
   name: 'MenuOperateDrawer'
@@ -30,7 +31,7 @@ interface Emits {
 }
 
 const emit = defineEmits<Emits>();
-const options = ref([]);
+const options = ref<{ label: string; value: string }[]>([]);
 const origin_course_name = ref('');
 
 const visible = defineModel<boolean>('visible', {
@@ -48,9 +49,10 @@ const title = computed(() => {
   return titles[props.operateType];
 });
 onMounted(() => {
-  getStudentList().then(res => {
+  if (!hasPermission('level1')) return;
+  getAllUsers().then(res => {
     if (!res.error) {
-      options.value = res.data.map((item: any) => ({
+      options.value = res.data.map(item => ({
         label: `${item.first_name} ${item.username}`,
         value: item.username
       }));
@@ -85,10 +87,10 @@ function handleUpdateModelWhenEdit() {
   }
 
   if (props.operateType === 'edit' && props.rowData) {
-    getStudentListByCourseName(props.rowData.course_name).then(({ data, error }) => {
+    getCourseUsers(props.rowData.course_name).then(({ data, error }) => {
       if (!error) {
         origin_course_name.value = props.rowData.course_name;
-        Object.assign(model, props.rowData, { students_list: data.map((item: any) => item.username) });
+        Object.assign(model, props.rowData, { students_list: data.map(item => item.username) });
       }
     });
   }
@@ -102,14 +104,16 @@ async function handleSubmit() {
   await validate();
   if (props.operateType === 'add') {
     // request
-    addCourse(model).then(() => {
+    addCourse(model).then(({ error }) => {
+      if (error) return;
       window.$message?.success($t('Add Success!'));
       closeDrawer();
       emit('submitted');
     });
   } else {
     // request
-    updateCourse(origin_course_name.value, model).then(() => {
+    updateCourse(origin_course_name.value, model).then(({ error }) => {
+      if (error) return;
       window.$message?.success($t('Update Success!'));
       closeDrawer();
       emit('submitted');

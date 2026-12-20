@@ -19,7 +19,7 @@ interface FormModel {
 
 const model: FormModel = reactive({
   username: localStg.get('rememberMe')?.username || '',
-  password: localStg.get('rememberMe')?.password || '',
+  password: '',
   rememberMe: true
 });
 
@@ -36,7 +36,7 @@ const rules = computed<Record<keyof FormModel, App.Global.FormRule[]>>(() => {
 async function handleSubmit() {
   await validate();
   if (model.rememberMe) {
-    localStg.set('rememberMe', model as any);
+    localStg.set('rememberMe', { username: model.username });
   } else {
     localStg.remove('rememberMe');
   }

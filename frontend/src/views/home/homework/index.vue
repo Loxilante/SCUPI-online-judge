@@ -1,20 +1,21 @@
 <script setup lang="tsx">
 /* eslint-disable */
-import { ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { NButton, NPopconfirm } from 'naive-ui';
 import { useBoolean } from '@sa/hooks';
-import moment from 'moment';
+import dayjs from 'dayjs';
 import { getHomeworkByCourse } from '@/service/api';
 import { useAppStore } from '@/store/modules/app';
 import { useTable } from '@/hooks/common/table';
+import { useCourseRoute } from '@/hooks/common/course-route';
 import { $t } from '@/locales';
 import { removeHomeworkToCourse } from '@/service/api/course';
 //@ts-ignore
 import MenuOperateDrawer, { type OperateType } from './modules/operate.vue';
 const appStore = useAppStore();
 const { bool: drawerVisible, setTrue: openDrawer } = useBoolean();
-const route = useRoute();
+const { courseName } = useCourseRoute();
 const { columns, filteredColumns, data, loading, getData } = useTable<
   any,
   typeof getHomeworkByCourse,
@@ -30,7 +31,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       total: list.length
     };
   },
-  apiParams: { coursename: route.query.course_name },
+  apiParams: { course_name: courseName.value },
   columns: () => [
     {
       key: 'name',
@@ -38,7 +39,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       width:150,
       render: row => {
         return (
-          <RouterLink to={`/home/problem-list?course_name=${route.query.course_name}&homework_name=${row.name}`}>
+          <RouterLink to={{ path: '/home/problem-list', query: homeworkQuery(row.name) }}>
             {row.name}
           </RouterLink>
         );
@@ -49,14 +50,14 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       key: 'created_time',
       title: 'Created Time',
       width:100,
-      render: row => moment(row.created_time).format('YYYY-MM-DD'),
+      render: row => dayjs(row.created_time).format('YYYY-MM-DD'),
       align: 'center'
     },
     {
       key: 'due_date',
       title: 'Due Date',
       width:100,
-      render: row => moment(row.due_date).format('YYYY-MM-DD'),
+      render: row => dayjs(row.due_date).format('YYYY-MM-DD'),
       align: 'center'
     },
     {
@@ -76,7 +77,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       p: 'level2',
       render: row => (
         <div class="flex-center justify-end gap-8px">
-          <RouterLink v-p="level2" to={`/home/homework-records?course_name=${route.query.course_name}&homework_name=${row.name}`}>
+          <RouterLink v-p="level2" to={{ path: '/home/homework-records', query: homeworkQuery(row.name) }}>
             <NButton type="primary" ghost size="small">
               {'Course Records'}
             </NButton>
@@ -100,6 +101,10 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
   ]
 });
 
+function homeworkQuery(homework_name: string) {
+  return { course_name: courseName.value, homework_name };
+}
+
 const operateType = ref<OperateType>('add');
 
 function handleAdd() {
@@ -119,12 +124,9 @@ function handleEdit(name: string) {
   openDrawer();
 }
 
-watch((route as any).query.course_name, () => {
-  getData();
-});
-
 async function handleDelete(name: string) {
-  removeHomeworkToCourse((route as any).query.course_name, name).then(() => {
+  removeHomeworkToCourse(courseName.value, name).then(({ error }) => {
+    if (error) return;
     window.$message?.success($t('common.deleteSuccess'));
     getData();
   });
@@ -141,7 +143,7 @@ async function handleDelete(name: string) {
       <NDataTable v-model:checked-row-keys="checkedRowKeys" :columns="columns" :data="data" size="small"
         :flex-height="!appStore.isMobile" :scroll-x="1240" :loading="loading" :row-key="item => item.id"
         class="sm:h-full" />
-      <MenuOperateDrawer v-model:visible="drawerVisible" :course_name="route.query.course_name"
+      <MenuOperateDrawer v-model:visible="drawerVisible" :course_name="courseName"
         :operate-type="operateType" :row-data="editingData" @submitted="getData" />
     </NCard>
   </div>

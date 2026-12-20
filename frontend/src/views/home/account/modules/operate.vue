@@ -6,7 +6,8 @@ import { useFormRules, useNaiveForm } from '@/hooks/common/form';
 //@ts-ignore
 import { $t } from '@/locales';
 //@ts-ignore
-import { createUser,updateUser } from '@/service/api/course';
+import { createUser } from '@/service/api/course';
+import { changeUserPwd } from '@/service/api/auth';
 
 defineOptions({
   name: 'MenuOperateDrawer'
@@ -105,14 +106,20 @@ async function handleSubmit() {
   await validate();
   if (props.operateType === 'add') {
     // request
-    createUser(model).then(() => {
+    createUser(model).then(({ error }) => {
+      if (error) return;
       (window as any).$message?.success($t('Add Success!'));
       closeDrawer();
       emit('submitted');
     });
   } else {
     // request
-    updateUser(model).then(() => {
+    changeUserPwd({
+      username: model.new_username,
+      old_password: model.new_user_password,
+      new_password: model.new_user_other_password
+    }).then(({ error }) => {
+      if (error) return;
       (window as any).$message?.success($t('Update Success!'));
       closeDrawer();
       emit('submitted');

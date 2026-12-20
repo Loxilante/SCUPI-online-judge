@@ -1,14 +1,15 @@
 <script setup lang="tsx">
 /* eslint-disable */
-import { ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { getHomeworkByStudenetIdRecords } from '@/service/api';
 import { useAppStore } from '@/store/modules/app';
 import { useTable } from '@/hooks/common/table';
+import { useCourseRoute } from '@/hooks/common/course-route';
 import { $t } from '@/locales';
 import { NButton } from 'naive-ui';
 const appStore = useAppStore();
-const route = useRoute();
+const { homeworkRef, username, firstName } = useCourseRoute();
 const { columns, filteredColumns, data, loading, getData } = useTable<
   any,
   typeof getHomeworkByStudenetIdRecords,
@@ -24,7 +25,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       total: list.length
     };
   },
-  apiParams: { course_name: route.query.course_name, homework_name: route.query.homework_name,username:route.query.username },
+  apiParams: { ...homeworkRef.value, username: username.value },
   columns: () => [
     {
       key: 'title',
@@ -43,7 +44,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       width: 150,
       render: (row: any) => (
         <div class="flex-center justify-end gap-8px">
-          <RouterLink to={`/home/submission-detail?course_name=${route.query.course_name}&homework_name=${route.query.homework_name}&problemId=${row.problem_id}&username=${route.query.username}`}>
+          <RouterLink to={{ path: '/home/submission-detail', query: submissionQuery(row.problem_id) }}>
             <NButton type="primary" ghost size="small">
               {'Submission Detail'}
             </NButton>
@@ -55,14 +56,14 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
 });
 const checkedRowKeys = ref<string[]>([]);
 
-watch((route as any).query.course_name, () => {
-  getData();
-});
+function submissionQuery(problemId: number) {
+  return { ...homeworkRef.value, problemId, username: username.value };
+}
 </script>
 
 <template>
   <div class="flex-vertical-stretch gap-16px overflow-hidden <sm:overflow-auto">
-    <NCard :title="`Student Detail ${route.query.first_name}`" :bordered="false" size="small" class="card-wrapper sm:flex-1-hidden">
+    <NCard :title="`Student Detail ${firstName}`" :bordered="false" size="small" class="card-wrapper sm:flex-1-hidden">
       <template #header-extra>
         <TableHeaderOperation
           v-model:columns="filteredColumns"

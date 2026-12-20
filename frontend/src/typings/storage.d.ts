@@ -12,10 +12,9 @@ declare namespace StorageType {
   interface Local {
     /** The i18n language */
     lang: App.I18n.LangType;
+    /** Only the username is remembered, never store the password */
     rememberMe: {
       username: string;
-      password: string;
-      rememberMe: boolean;
     };
     /** The token */
     token: string;

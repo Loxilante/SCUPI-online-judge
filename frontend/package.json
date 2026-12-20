@@ -1,40 +1,21 @@
 {
-  "name": "soybean-admin",
+  "name": "scupi-online-judge-frontend",
+  "private": true,
   "type": "module",
   "version": "1.0.0",
   "packageManager": "pnpm@8.15.1",
-  "description": "A fresh and elegant admin template, based on Vue3、Vite3、TypeScript、NaiveUI and UnoCSS. 一个基于Vue3、Vite3、TypeScript、NaiveUI and UnoCSS的清新优雅的中后台模版。",
-  "author": {
-    "name": "Soybean",
-    "email": "soybeanjs@outlook.com",
-    "url": "https://github.com/soybeanjs"
-  },
+  "description": "Web client of the SCUPI online judge, based on the Soybean Admin template",
   "license": "MIT",
-  "homepage": "https://github.com/honghuangdc/soybean-admin",
   "repository": {
-    "url": "https://github.com/honghuangdc/soybean-admin.git"
+    "type": "git",
+    "url": "https://github.com/Loxilante/SCUPI-online-judge.git",
+    "directory": "frontend"
   },
-  "bugs": {
-    "url": "https://github.com/honghuangdc/soybean-admin/issues"
-  },
-  "keywords": [
-    "Vue3 admin ",
-    "vue-admin-template",
-    "Vite5",
-    "TypeScript",
-    "naive-ui",
-    "naive-ui-admin",
-    "ant-design-vue v4",
-    "UnoCSS"
-  ],
   "scripts": {
-    "build": "cross-env VITE_SERVICE_ENV=prod vite build",
-    "build:dev": "vite build",
-    "build:test": "cross-env VITE_SERVICE_ENV=test vite build",
+    "build": "vite build",
     "commit": "sa git-commit",
     "dev": "vite",
-    "dev:prod": "cross-env VITE_SERVICE_ENV=prod vite",
-    "dev:test": "cross-env VITE_SERVICE_ENV=test vite",
+    "dev:prod": "vite --mode production",
     "gen-route": "sa gen-route",
     "lint": "eslint . --fix",
     "prepare": "simple-git-hooks",
@@ -87,13 +68,11 @@
     "@vitejs/plugin-vue": "5.0.3",
     "@vitejs/plugin-vue-jsx": "3.1.0",
     "ace-builds": "^1.32.7",
-    "cross-env": "7.0.3",
     "eslint": "8.56.0",
     "eslint-plugin-vue": "9.21.1",
     "less": "^4.2.0",
     "less-loader": "^12.2.0",
     "lint-staged": "15.2.1",
-    "moment": "^2.30.1",
     "npm-run-all": "4.1.5",
     "sass": "1.70.0",
     "simple-git-hooks": "2.9.0",
@@ -114,6 +93,5 @@
   },
   "lint-staged": {
     "*": "eslint --fix"
-  },
-  "website": "https://admin.soybeanjs.cn"
+  }
 }

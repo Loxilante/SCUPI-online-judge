@@ -1,16 +1,16 @@
 <script setup lang="tsx">
 /* eslint-disable */
-import { ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { getHomeworkRecords } from '@/service/api';
+import type { StudentScore } from '@/service/api/types';
 import { useAppStore } from '@/store/modules/app';
 import { useTable } from '@/hooks/common/table';
+import { useCourseRoute } from '@/hooks/common/course-route';
 import { $t } from '@/locales';
-//@ts-ignore
-import MenuOperateDrawer, { type OperateType } from './modules/operate.vue';
 import { NButton } from 'naive-ui';
 const appStore = useAppStore();
-const route = useRoute();
+const { homeworkRef } = useCourseRoute();
 const { columns, filteredColumns, data, loading, getData } = useTable<
   any,
   typeof getHomeworkRecords,
@@ -26,7 +26,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       total: list.length
     };
   },
-  apiParams: { course_name: route.query.course_name, homework_name: route.query.homework_name },
+  apiParams: homeworkRef.value,
   columns: () => [
     {
       key: 'first_name',
@@ -50,7 +50,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       width: 150,
       render: (row: any) => (
         <div class="flex-center">
-          <RouterLink  to={`/home/homework-records-detail?course_name=${route.query.course_name}&homework_name=${route.query.homework_name}&username=${row.username}&first_name=${row.first_name}`}>
+          <RouterLink to={{ path: '/home/homework-records-detail', query: studentQuery(row) }}>
             <NButton type="primary" ghost size="small">
               {'Detail'}
             </NButton>
@@ -62,9 +62,9 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
 });
 const checkedRowKeys = ref<string[]>([]);
 
-watch((route as any).query.course_name, () => {
-  getData();
-});
+function studentQuery({ username, first_name }: StudentScore) {
+  return { ...homeworkRef.value, username, first_name };
+}
 </script>
 
 <template>

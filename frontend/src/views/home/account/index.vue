@@ -1,7 +1,6 @@
 <script setup lang="tsx">
 /* eslint-disable */
-import { ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { ref } from 'vue';
 import { NButton, NPopconfirm } from 'naive-ui';
 import { useBoolean } from '@sa/hooks';
 import { getAllUsers } from '@/service/api';
@@ -13,7 +12,6 @@ import { removeUser } from '@/service/api/course';
 import MenuOperateDrawer, { type OperateType } from './modules/operate.vue';
 const appStore = useAppStore();
 const { bool: drawerVisible, setTrue: openDrawer } = useBoolean();
-const route = useRoute();
 const { columns, filteredColumns, data, loading, getData } = useTable<
   any,
   typeof getAllUsers,
@@ -29,7 +27,6 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       total: list.length
     };
   },
-  apiParams: { coursename: route.query.course_name },
   columns: () => [
     {
       key: 'first_name',
@@ -92,12 +89,9 @@ function handleEdit(name: string) {
   openDrawer();
 }
 
-watch((route as any).query.course_name, () => {
-  getData();
-});
-
 async function handleDelete(username: string) {
-  removeUser(username).then(() => {
+  removeUser(username).then(({ error }) => {
+    if (error) return;
     window.$message?.success($t('common.deleteSuccess'));
     getData();
   });
@@ -114,7 +108,7 @@ async function handleDelete(username: string) {
       <NDataTable v-model:checked-row-keys="checkedRowKeys" :columns="columns" :data="data" size="small"
         :flex-height="!appStore.isMobile" :scroll-x="640" :loading="loading" :row-key="item => item.id"
         class="sm:h-full" />
-      <MenuOperateDrawer v-model:visible="drawerVisible" :course_name="route.query.course_name"
+      <MenuOperateDrawer v-model:visible="drawerVisible"
         :operate-type="operateType" :row-data="editingData" @submitted="getData" />
     </NCard>
   </div>

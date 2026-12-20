@@ -7,7 +7,7 @@ import { SetupStoreId } from '@/enum';
 import { router } from '@/router';
 import { ROOT_ROUTE, createRoutes, getAuthVueRoutes } from '@/router/routes';
 import { getRouteName, getRoutePath } from '@/router/routes/transform';
-import { fetchGetUserRoutes, fetchIsRouteExist } from '@/service/api';
+import { fetchGetUserRoutes } from '@/service/api';
 import { useAppStore } from '../app';
 import { useAuthStore } from '../auth';
 import { useTabStore } from '../tab';
@@ -252,9 +252,7 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
       return isRouteExistByRouteName(routeName, authRoutes);
     }
 
-    const { data } = await fetchIsRouteExist(routeName);
-
-    return data;
+    return true;
   }
 
   /**

@@ -1,13 +1,14 @@
 <script setup lang="tsx">
 /* eslint-disable */
 import { onMounted, onUnmounted, ref } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { RouterLink } from 'vue-router';
 import { NButton, NPopconfirm } from 'naive-ui';
 import { useBoolean } from '@sa/hooks';
-import moment from 'moment';
+import dayjs from 'dayjs';
 import { getHomeworkByCourse, getProblemByHomework } from '@/service/api';
 import { useAppStore } from '@/store/modules/app';
 import { useTable } from '@/hooks/common/table';
+import { useCourseRoute } from '@/hooks/common/course-route';
 import { $t } from '@/locales';
 import { removeQuestion } from '@/service/api/course';
 //@ts-ignore
@@ -19,7 +20,7 @@ const appStore = useAppStore();
 const { bool: drawerVisible, setTrue: openDrawer } = useBoolean();
 const { bool: caseDrawerVisible, setTrue: caseOpenDrawer } = useBoolean();
 const { bool: aiDrawerVisible, setTrue: aiOpenDrawer } = useBoolean();
-const route = useRoute();
+const { courseName, homeworkName, homeworkRef } = useCourseRoute();
 const homeworkDetail = ref({
   created_time: '',
   description: '',
@@ -30,25 +31,14 @@ const homeworkDetail = ref({
 });
 const remainTime = ref('');
 
-const aiFormData = ref({
-  sample: '',
-  sample_explanation: '',
-  style_criteria: '',
-  implement_criteria: '',
-  additional: ''
-});
 const AIOpenDrawer = (row: any) => {
   editingData.value = row;
-  aiFormData.value = {
-    sample: row.sample || '',
-    sample_explanation: row.sample_explanation || '',
-    style_criteria: row.style_criteria || '',
-    implement_criteria: row.implement_criteria || '',
-    additional: row.additional || ''
-  };
   aiOpenDrawer();
-  console.log(aiDrawerVisible.value);
 };
+
+function problemQuery(problemId: number) {
+  return { ...homeworkRef.value, problemId };
+}
 
 const { columns, filteredColumns, data, loading, getData } = useTable<
   any,
@@ -65,7 +55,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       total: list.length
     };
   },
-  apiParams: { course_name: route.query.course_name, home_work: route.query.homework_name },
+  apiParams: homeworkRef.value,
   columns: () => [
     {
       key: 'title',
@@ -73,7 +63,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       width:150,
       render: row => {
         return (
-          <RouterLink to={`/home/problem-detail?course_name=${route.query.course_name}&homework_name=${route.query.homework_name}&problemId=${row.id}`}>
+          <RouterLink to={{ path: '/home/problem-detail', query: problemQuery(row.id) }}>
             {row.title}
           </RouterLink>
         );
@@ -108,7 +98,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
       width: 300,
       render: row => (
         <div class="flex-center gap-8px">
-          <RouterLink v-p="level2" to={`/home/records?course_name=${route.query.course_name}&homework_name=${route.query.homework_name}&problemId=${row.id}`}>
+          <RouterLink v-p="level2" to={{ path: '/home/records', query: problemQuery(row.id) }}>
               <NButton type="primary" ghost size="small">
                 {'Course Records'}
               </NButton>
@@ -116,14 +106,14 @@ const { columns, filteredColumns, data, loading, getData } = useTable<
           <NButton v-p="level2" type="primary" ghost size="small" onClick={() => handleEdit(row.id)}>
             {$t('common.edit')}
           </NButton>
-          <RouterLink to={`/home/submission-detail?course_name=${route.query.course_name}&homework_name=${route.query.homework_name}&problemId=${row.id}`}>
+          <RouterLink to={{ path: '/home/submission-detail', query: problemQuery(row.id) }}>
             <NButton type="primary" ghost size="small" onClick={() => {
             }}>
               {'Submission History'}
             </NButton>
           </RouterLink>
           {row.type == 'programming' && <NButton v-p="level2" type="primary" ghost size="small" onClick={() => {
-            editingData.value = data.value.find((item: any) => item.title === row.title) || null;
+            editingData.value = row;
             caseOpenDrawer();
           }}>
             {'Case'}
@@ -171,11 +161,11 @@ function handleEdit(id: string) {
 }
 onMounted(() => {
   getHomeworkByCourse({
-    coursename: route.query.course_name
+    course_name: courseName.value
   }).then(res => {
     if (!res.error) {
-      res.data.forEach((item: any) => {
-        if (item.name === route.query.homework_name) {
+      res.data.forEach(item => {
+        if (item.name === homeworkName.value) {
           homeworkDetail.value = item;
           interval = setInterval(() => {
             const remain = Number(new Date(homeworkDetail.value.due_date)) - Number(new Date());
@@ -195,13 +185,10 @@ onUnmounted(() => {
   clearInterval(interval);
   interval = null;
 });
-const formatDate = (date: any) => moment(date).format('YYYY-MM-DD');
-// watch(selected_coursename, () => {
-//   _getCourseList();
-// });
-
-async function handleDelete(id: string) {
-  removeQuestion(route.query.course_name, route.query.homework_name, id).then(() => {
+const formatDate = (date: any) => dayjs(date).format('YYYY-MM-DD');
+async function handleDelete(id: number) {
+  removeQuestion({ ...homeworkRef.value, id }).then(({ error }) => {
+    if (error) return;
     window.$message?.success($t('common.deleteSuccess'));
     getData();
   });
@@ -232,14 +219,11 @@ async function handleDelete(id: string) {
       <NDataTable v-model:checked-row-keys="checkedRowKeys" :columns="columns" :data="data" size="small"
         :flex-height="!appStore.isMobile" :scroll-x="1210" :loading="loading" :row-key="item => item.id"
         class="sm:h-full" />
-      <MenuOperateDrawer v-model:visible="drawerVisible" :homework_name="route.query.homework_name"
-        :course_name="route.query.course_name" :operate-type="operateType" :row-data="editingData"
+      <MenuOperateDrawer v-model:visible="drawerVisible" :homework="homeworkRef" :operate-type="operateType" :row-data="editingData"
         @submitted="getData" />
-      <caseDialog v-model:visible="caseDrawerVisible" :homework_name="route.query.homework_name"
-        :course_name="route.query.course_name" :operate-type="operateType" :row-data="editingData"
+      <caseDialog v-model:visible="caseDrawerVisible" :homework="homeworkRef" :row-data="editingData"
         @submitted="getData" />
-      <aiDialog v-model:visible="aiDrawerVisible" :homework_name="route.query.homework_name"
-        :course_name="route.query.course_name" :operate-type="operateType" :row-data="editingData"
+      <aiDialog v-model:visible="aiDrawerVisible" :homework="homeworkRef" :row-data="editingData"
         @submitted="getData" />
     </NCard>
   </div>

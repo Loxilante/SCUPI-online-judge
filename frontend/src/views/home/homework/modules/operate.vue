@@ -21,7 +21,7 @@ interface Props {
   operateType: OperateType;
   /** the edit row data */
   rowData?: any;
-  course_name?: any;
+  course_name: string;
 }
 
 const props = defineProps<Props>();

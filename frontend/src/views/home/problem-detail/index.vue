@@ -1,132 +1,84 @@
-<script setup lang="tsx">
-/* eslint-disable */
+<script setup lang="ts">
 import { onMounted, ref } from 'vue';
-//@ts-ignore
-import Code from './modules/Code.vue'
-//@ts-ignore
-import Description from './modules/Description.vue'
-//@ts-ignore
-import { useResolve } from '@/hooks/problem/useResolve'
-import { getProblemDetail } from '@/service/api/course'
-import { useRoute } from 'vue-router';
-const route = useRoute();
+import { useCourseRoute } from '@/hooks/common/course-route';
+import { type ProblemView, type UploadedImage, useResolve } from '@/hooks/problem/useResolve';
+import { getProblemDetail } from '@/service/api/course';
+import Code from './modules/Code.vue';
+import Description from './modules/Description.vue';
+
+const { problemRef } = useCourseRoute();
+const { handleProblemDetail, getImageList } = useResolve();
 
 const isLoading = ref(true);
-const imageList: any = ref([]);
-const model: any = ref(null);
-const { handleProblemDetail, getImageList } = useResolve();
-const handleAgain = (tmp: any) => {
-  if (tmp.type == 'text') {
-    tmp.content_problem.forEach((it: any) => {
-      let ques = it.question;
-      let spQues = ques.split("，__")[0]
-      it.question = spQues
-      it.answer = ''
-    })
-  } else if (tmp.type == 'choice') {
-    tmp.content_problem.forEach((it: any) => {
-      it.checked = false
-    })
-  } else {
-    tmp.content_problem.forEach((it: any) => {
-      it.question = it.question.trimStart()
-    })
-  }
-  return tmp
-}
-const getData = () => {
+const imageList = ref<UploadedImage[]>([]);
+const model = ref<ProblemView | null>(null);
+
+async function getData() {
   isLoading.value = true;
-  console.log(isLoading.value);
-  getProblemDetail({ course_name: route.query.course_name, home_work: route.query.homework_name, id: route.query.problemId })
-    .then((res) => {
-      if (res.data && res.data.length) {
-        model.value = {...handleAgain(handleProblemDetail(res.data[0])),score_get:res.data[0].score_get}
-      }
-    })
-    .finally(() => {
-      isLoading.value = false;
+  const { data } = await getProblemDetail(problemRef.value);
+  if (data?.length) {
+    // 作业截止后接口会返回标准答案，答题页面不显示
+    const view = handleProblemDetail(data[0], null);
+    view.content_problem.forEach(item => {
+      item.question = item.question.split('，__')[0];
     });
+    model.value = view;
+  }
+  isLoading.value = false;
 }
-onMounted(() => {
-  getData()
-})
-getImageList({ course_name: route.query.course_name, homework_name: route.query.homework_name, id: route.query.problemId }).then((images) => {
-  imageList.value = images;
-})
+
+/** 只更新得分，保留正在填写的答案 */
+async function refreshScore() {
+  const { data } = await getProblemDetail(problemRef.value);
+  if (data?.length && model.value) {
+    model.value.score_get = data[0].score_get;
+  }
+}
+
+onMounted(async () => {
+  getData();
+  imageList.value = await getImageList(problemRef.value);
+});
 </script>
 
 <template>
   <div class="flex-vertical-stretch gap-16px overflow-hidden <sm:overflow-auto">
     <div v-if="isLoading" class="loading-container">
-      <n-spin size="large" />
+      <NSpin size="large" />
     </div>
-    <NCard v-else-if="model" :title="`${model.title} Score:${model.score_get}/${model.score}`" :bordered="false" size="small" class="card-wrapper sm:flex-1-hidden">
-      <Code @getData="getData" :course_name="route.query.course_name" :id="route.query.problemId" :homework_name="route.query.homework_name" v-if="model.type == 'programming'" :item="model" :imageList="imageList"></Code>
-      <Description @getData="getData" :course_name="route.query.course_name" :id="route.query.problemId" :homework_name="route.query.homework_name" v-else :imageList="imageList" :item="model"></Description>
-      <!-- <div class="submit">
-        <NButton type="primary">submit</NButton>
-      </div> -->
+    <NCard
+      v-else-if="model"
+      :title="`${model.title} Score:${model.score_get}/${model.score}`"
+      :bordered="false"
+      size="small"
+      class="card-wrapper sm:flex-1-hidden"
+    >
+      <Code
+        v-if="model.type === 'programming'"
+        :problem="problemRef"
+        :item="model"
+        :image-list="imageList"
+        @submitted="refreshScore"
+      />
+      <Description v-else :problem="problemRef" :item="model" :image-list="imageList" @submitted="refreshScore" />
     </NCard>
     <div v-else class="empty-container">
-      <n-empty description="Unable to load the problem, please refresh the webpage."></n-empty>
+      <NEmpty description="Unable to load the problem, please refresh the webpage." />
     </div>
   </div>
 </template>
 
 <style lang="scss" scoped>
-:deep(.n-card-header__main){
-    font-size: 30px;
-    color: #6941c6 !important;
+:deep(.n-card-header__main) {
+  font-size: 30px;
+  color: #6941c6 !important;
 }
-.top {
-  background-color: #fff;
-  padding: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  h3 {
-    font-size: 16px;
-    font-weight: bold;
-    color: #333;
-    display: flex;
-    align-items: center;
-  }
-  .score {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    color: #6941c6;
-    height: 18px;
-    margin-left: 8px;
-    border-radius: 3px;
-    font-weight: normal;
-    padding: 8px;
-    border: 1px solid #6941c6;
-  }
-
-  .des {
-    font-size: 12px;
-    color: #999;
-  }
-
-  .create_time {
-    font-size: 12px;
-    color: #6941c6;
-  }
-
-  .remainTime {
-    margin-left: 10px;
-    font-size: 12px;
-    color: #db68cd;
-  }
-}
-.flex-vertical-stretch :deep(.n-card__content){
-  flex:auto;
+.flex-vertical-stretch :deep(.n-card__content) {
+  flex: auto;
   height: calc(100% - 50px);
 }
-.loading-container, .empty-container {
+.loading-container,
+.empty-container {
   width: 100%;
   height: 100%;
   display: flex;
@@ -135,13 +87,5 @@ getImageList({ course_name: route.query.course_name, homework_name: route.query.
   align-items: center;
   background-color: #fff;
   border-radius: 8px;
-}
-.loading-container p {
-  margin-top: 20px;
-  color: #999;
-}
-.submit {
-  display: flex;
-  justify-content: flex-end
 }
 </style>

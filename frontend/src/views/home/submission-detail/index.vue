@@ -1,291 +1,198 @@
-<script setup lang="tsx">
-/* eslint-disable */
-import { onMounted, ref } from 'vue';
-//@ts-ignore
-import Code from './modules/Code.vue'
-//@ts-ignore
-import Text from './modules/Text.vue'
-//@ts-ignore
-import Description from './modules/Description.vue'
-//@ts-ignore
-import { useResolve } from '@/hooks/problem/useResolve'
-import { getProblemDetail, viewSubmissionRecord, getCourseUsers, removeCommentForQuestion } from '@/service/api/course'
-import { useRoute } from 'vue-router';
-import moment from 'moment';
-import { nextTick } from 'vue';
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import dayjs from 'dayjs';
+import { useBoolean } from '@sa/hooks';
+import { useCourseRoute } from '@/hooks/common/course-route';
+import { type UploadedImage, useResolve } from '@/hooks/problem/useResolve';
+import { getCourseUsers, getProblemDetail, removeSubmission, viewSubmissionRecord } from '@/service/api/course';
+import type { Problem, Submission } from '@/service/api/types';
 import { useAuthStore } from '@/store/modules/auth';
-//@ts-ignore
-import MenuOperateDrawer, { type OperateType } from './modules/operate.vue';
-import { useBoolean } from '~/packages/hooks/src';
-const route = useRoute();
+import { hasPermission } from '@/store/modules/auth/shared';
+import { $t } from '@/locales';
+import { parseCode } from '@/utils/answer';
+import Code from './modules/Code.vue';
+import Description from './modules/Description.vue';
+import GradingDrawer from './modules/operate.vue';
 
-const imageList: any = ref([]);
-const model: any = ref({});
-const modelList: any = ref([]);
-const { bool: drawerVisible, setTrue: openDrawer } = useBoolean();
-const codeRef = ref();
-const selected = ref(0)
-const users = ref([])
-const submitted = ref(false)
+const { courseName, problemRef, username: routeUsername } = useCourseRoute();
 const authStore = useAuthStore();
-const curUsername = ref(route.query.username ? route.query.username : authStore.userInfo.username)
 const { handleProblemDetail, getImageList } = useResolve();
-const getData = () => {
-  selected.value = 0
-  getProblemDetail({ course_name: route.query.course_name, home_work: route.query.homework_name, id: route.query.problemId }).then((res) => {
-    if (res.data && res.data.length) {
-      let modelArr: any[] = []
-      viewSubmissionRecord({ course_name: route.query.course_name, homework_name: route.query.homework_name, id: route.query.problemId, username: curUsername.value }).then((res2) => {
-        if (res2.data.length > 0) {
-          submitted.value = true
-          res2.data.forEach((item: any, index: number) => {
-            if (res.data[0].type !== 'programming') {
-              modelArr.push({ ...item, value: index, label: 'submit time:' + moment(item.submit_time).format("YYYY-MM-DD HH:mm:ss"), ...handleProblemDetail({ ...res.data[0], non_programming_answer: item.content_answer }), totalScore: res.data[0].score, score: item.score || 0 })
-            } else {
-              modelArr.push({
-                ...item,
-                ...handleProblemDetail({ ...res.data[0], non_programming_answer: item.content_answer.replace("<-&cpp&-><-&main.cpp&->", "") }),
-                totalScore: res.data[0].score,
-                score: item.score || 0,
-                value: index,
-                label: 'submit time:' + moment(item.submit_time).format("YYYY-MM-DD HH:mm:ss")
-              })
-            }
-          })
-        } else {
-          submitted.value = false
-          res.data.forEach((item: any, index: number) => {
-            modelArr.push({
-              ...item,
-              totalScore: item.score,
-              ...handleProblemDetail({ ...item, non_programming_answer: "" }),
-              value: index
-            })
-          })
-        }
-        modelList.value = modelArr
-        model.value = modelArr[selected.value]
-        setTimeout(() => {
-          update()
-        }, 400)
-      })
-    }
-  })
+const { bool: drawerVisible, setTrue: openDrawer } = useBoolean();
+
+const users = ref<{ label: string; value: string }[]>([]);
+const curUsername = ref<string>(routeUsername.value || authStore.userInfo.username);
+const imageList = ref<UploadedImage[]>([]);
+
+const problem = ref<Problem | null>(null);
+const submissions = ref<Submission[]>([]);
+const selected = ref(0);
+
+const submission = computed<Submission | null>(() => submissions.value[selected.value] ?? null);
+const submissionOptions = computed(() =>
+  submissions.value.map((item, index) => ({
+    value: index,
+    label: `submit time:${dayjs(item.submit_time).format('YYYY-MM-DD HH:mm:ss')}`
+  }))
+);
+
+/** 题目与所选提交中填写的答案 */
+const view = computed(() => problem.value && handleProblemDetail(problem.value, submission.value?.content_answer ?? ''));
+const code = computed(() => submission.value && parseCode(submission.value.content_answer));
+
+async function getData() {
+  const username = curUsername.value;
+  const [problems, records] = await Promise.all([
+    getProblemDetail(problemRef.value),
+    viewSubmissionRecord(problemRef.value, username)
+  ]);
+  // 等待期间切换了学生
+  if (username !== curUsername.value) return;
+
+  problem.value = problems.data?.[0] ?? null;
+  submissions.value = records.data ?? [];
+  selected.value = 0;
 }
-onMounted(() => {
-  getCourseUsers(route.query.course_name).then(({ data }) => {
-    users.value = data.map((item: any) => (
-      {
-        label: item.first_name+' '+item.username,
-        value: item.username
-      }
-    ))
-  })
-  getImageList({ course_name: route.query.course_name, homework_name: route.query.homework_name, id: route.query.problemId }).then((images) => {
+
+/** 切换到上一个或下一个学生 */
+function moveUser(offset: number) {
+  const index = users.value.findIndex(item => item.value === curUsername.value);
+  const target = users.value[index + offset];
+  if (index < 0 || !target) return;
+  curUsername.value = target.value;
+  getData();
+}
+
+async function handleDelete() {
+  if (!submission.value) return;
+  const { error } = await removeSubmission(problemRef.value, submission.value.id);
+  if (!error) getData();
+}
+
+onMounted(async () => {
+  getData();
+  getImageList(problemRef.value).then(images => {
     imageList.value = images;
-  })
-})
-const operateType = ref<OperateType>('add');
-const language = ref("")
-const update = () => {
-  if (!codeRef.value) return
-  if(!submitted.value){
-    codeRef.value.updatePanel([])
-    return
+  });
+  if (hasPermission('level2')) {
+    const { data } = await getCourseUsers(courseName.value);
+    users.value = (data ?? []).map(item => ({ label: `${item.first_name} ${item.username}`, value: item.username }));
   }
-  let reg = /(<-&)(.*)(&->)/ig
-  let regLang = /(<-&)(cpp|java)(&->)/ig
-  let content_answer = model.value.content_answer || ""
-  let langArr = content_answer.match(regLang)
-  let mapping: any = {
-    "java": "java",
-    "cpp": "c_cpp"
-  }
-  let lang = ""
-  if (langArr && langArr.length > 0) {
-    lang = langArr[0].replace("<-&", "").replace("&->", "")
-  }
-  language.value = mapping[lang]
-  let content1 = content_answer.replace(regLang, "")
-  let titles = content1.match(reg).map((item: string) => item.replace("<-&", "").replace("&->", ""))
-  let contents = content1.replace(reg, "$coding$").split("$coding$")
-  contents.shift()
-  contents = contents.map((item: string) => item.replace("<-&", "").replace("&->", ""))
-  nextTick(() => {
-    let panels: any = []
-    contents.forEach((item: any, index: number) => {
-      panels.push({
-        label: titles[index],
-        codeAnserList: [
-          {
-            type: mapping[lang],
-            question: item
-          }
-        ]
-      })
-    })
-    codeRef.value.updatePanel(panels)
-  })
-}
-onMounted(() => {
-  getData()
-})
-const handleEdit = () => {
-  operateType.value = 'edit';
-  openDrawer();
-}
-const handlePositiveClick = () => {
-  removeCommentForQuestion({ course_name: route.query.course_name, homework_name: route.query.homework_name, id: route.query.problemId }, {
-    delete_id: [model.value.id]
-  }).then(() => {
-    getData()
-  })
-}
+});
 </script>
 
 <template>
   <div class="flex-vertical-stretch gap-16px overflow-hidden <sm:overflow-auto">
-    <NCard :title="model.title" :bordered="false" size="small" class="card-wrapper sm:flex-1-hidden">
+    <NCard :title="problem?.title" :bordered="false" size="small" class="card-wrapper sm:flex-1-hidden">
       <div class="header">
         <div class="header-cont">
-          <span v-p="'level2'" style="display: inline-flex;width:30px;height:24px;align-items: center;" @click="() => {
-      //@ts-ignore
-      let ind = users.findIndex((item) => item.value == curUsername)
-      if (ind == 0) return
-      //@ts-ignore
-      curUsername = users[ind - 1].value
-      getData()
-    }">
-            <SvgIcon class="icons" icon="teenyicons:left-solid" style="color: #fff;margin-right: 5px;" />
+          <span v-p="'level2'" class="arrow" @click="moveUser(-1)">
+            <SvgIcon class="icons" icon="teenyicons:left-solid" />
           </span>
-          <NSelect v-p="'level2'" @change="getData" v-model:value="curUsername" class="select" :options="users">
-          </NSelect>
-          <span v-p="'level2'" style="display: inline-flex;width:30px;height:24px;align-items: center;" @click="() => {
-      //@ts-ignore
-      let ind = users.findIndex((item) => item.value == curUsername)
-      if (ind > users.length - 2) return
-      //@ts-ignore
-      curUsername = users[ind + 1].value
-      getData()
-    }">
-            <SvgIcon class="icons" icon="teenyicons:right-solid" style="color: #fff;margin-right: 5px" />
+          <NSelect
+            v-model:value="curUsername"
+            v-p="'level2'"
+            class="select"
+            filterable
+            :options="users"
+            @update:value="getData"
+          />
+          <span v-p="'level2'" class="arrow" @click="moveUser(1)">
+            <SvgIcon class="icons" icon="teenyicons:right-solid" />
           </span>
-          <span v-if="submitted" class="score">Score:{{ model.score }}/{{ model.totalScore }}</span>
-          <NSelect v-if="submitted" class="select" @change="(selectIndex) => {
-      model = modelList[selectIndex]
-      update()
-    }" v-model:value="selected" :options="modelList"></NSelect>
-          <NButton v-p="'level2'" v-if="submitted" @click="handleEdit" style="margin-left: 8px;" type="warning">Comment
-          </NButton>
-          <n-popconfirm v-if="submitted" positive-text="Ok" negative-text="Cancel"
-            @positive-click="handlePositiveClick">
-            <template #trigger>
-              <n-button v-p="'level2'" style="margin-left: 8px;" type="error">Delete</n-button>
-            </template>
-            {{ $t('common.confirmDelete') }}
-          </n-popconfirm>
+          <template v-if="submission">
+            <span class="score">Score:{{ submission.score ?? '-' }}/{{ problem?.score }}</span>
+            <span v-if="submission.stylescore !== null || submission.implescore !== null" class="ai-score">
+              AI reference, not counted: Style {{ submission.stylescore ?? '-' }}/100, Implementation
+              {{ submission.implescore ?? '-' }}/100
+            </span>
+            <NTag v-if="submission.status !== 'done'" class="tag" type="warning">{{ submission.status }}</NTag>
+            <NSelect v-model:value="selected" class="select" :options="submissionOptions" />
+            <NButton v-p="'level2'" class="action" type="warning" @click="openDrawer">Comment</NButton>
+            <NPopconfirm positive-text="Ok" negative-text="Cancel" @positive-click="handleDelete">
+              <template #trigger>
+                <NButton v-p="'level2'" class="action" type="error">Delete</NButton>
+              </template>
+              {{ $t('common.confirmDelete') }}
+            </NPopconfirm>
+          </template>
+          <span v-else class="score">No submission</span>
+          <NButton class="action" @click="getData">{{ $t('common.refresh') }}</NButton>
         </div>
-        <div class="header-comment">
-          Comment：{{ model.comment }}
-        </div>
+        <div class="header-comment">Comment：{{ submission?.comment }}</div>
       </div>
-      <Code :submitted="submitted" :mode="language" :ref="el => codeRef = el" @getData="getData" :course_name="route.query.course_name"
-        :id="route.query.problemId" :homework_name="route.query.homework_name" v-if="model.type == 'programming'"
-        :item="model" :imageList="imageList"></Code>
-      <Description :course_name="route.query.course_name" :id="route.query.problemId"
-        :homework_name="route.query.homework_name" v-else :imageList="imageList" :item="model"></Description>
+      <template v-if="view">
+        <Code v-if="view.type === 'programming'" :item="view" :image-list="imageList" :code="code" />
+        <Description v-else :item="view" :image-list="imageList" />
+      </template>
     </NCard>
-    <MenuOperateDrawer v-model:visible="drawerVisible" :course_name="route.query.course_name"
-      :operate-type="operateType" :row-data="model" @submitted="getData" />
+    <GradingDrawer
+      v-model:visible="drawerVisible"
+      :problem="problemRef"
+      :submission="submission"
+      @submitted="getData"
+    />
   </div>
 </template>
 
 <style lang="scss" scoped>
 .header {
-  background-color: #7F56D9;
+  background-color: #7f56d9;
   border-radius: 5px;
-  box-shadow: 1px 1px 12px rgba(0, 0, 0, .6);
+  box-shadow: 1px 1px 12px rgba(0, 0, 0, 0.6);
   margin-bottom: 8px;
   padding: 10px;
 }
-.header-cont{
+.header-cont {
   display: flex;
   align-items: center;
-
   min-height: 70px;
 }
-.header-comment{
+.header-comment {
   color: #fff;
+  max-height: 30vh;
+  overflow-y: auto;
   white-space: pre-wrap;
 }
+.arrow {
+  display: inline-flex;
+  width: 30px;
+  height: 24px;
+  align-items: center;
+  cursor: pointer;
+}
+.icons {
+  color: #fff;
+  margin-right: 5px;
+}
 .score {
-  display: flex;
-  width: 120px;
+  flex-shrink: 0;
+  margin-right: 16px;
   font-weight: bold;
   font-size: 16px;
   color: #fff;
 }
-
-.flex-vertical-stretch :deep(.n-card__content) {
-  flex: auto;
-  height: calc(100% - 50px);
+.ai-score {
+  margin-right: 16px;
+  font-size: 12px;
+  color: #fff;
 }
-
+.tag {
+  margin-right: 8px;
+}
+.action {
+  margin-left: 8px;
+  color: #fff;
+}
 .select {
   width: 220px;
   background-color: transparent;
   color: #fff;
   margin-right: 8px;
 }
-
-.top {
-  background-color: #fff;
-  padding: 10px;
+.flex-vertical-stretch :deep(.n-card__content) {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  h3 {
-    font-size: 16px;
-    font-weight: bold;
-    color: #333;
-    display: flex;
-    align-items: center;
-  }
-
-  .score {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    color: #6941c6;
-    height: 18px;
-    margin-left: 8px;
-    border-radius: 3px;
-    font-weight: normal;
-    padding: 8px;
-    border: 1px solid #6941c6;
-  }
-
-  .des {
-    font-size: 12px;
-    color: #999;
-  }
-
-  .create_time {
-    font-size: 12px;
-    color: #6941c6;
-  }
-
-  .remainTime {
-    margin-left: 10px;
-    font-size: 12px;
-    color: #db68cd;
-  }
-}
-
-.submit {
-  display: flex;
-  justify-content: flex-end
+  flex-direction: column;
+  flex: auto;
+  height: calc(100% - 50px);
 }
 </style>

@@ -31,8 +31,8 @@ declare namespace Env {
      * Only valid in the development environment
      */
     readonly VITE_HTTP_PROXY?: CommonType.YesOrNo;
-    /** The back service env */
-    readonly VITE_SERVICE_ENV?: App.Service.EnvType;
+    /** The base url of the backend service, e.g. http://127.0.0.1:8000 */
+    readonly VITE_SERVICE_BASE_URL: string;
     /**
      * The auth route mode
      *

@@ -271,43 +271,10 @@ declare namespace App {
 
   /** Service namespace */
   namespace Service {
-    /** The backend service env type */
-    type EnvType = 'dev' | 'test' | 'prod';
-
-    /** Other baseURL key */
-    type OtherBaseURLKey = 'demo';
-
     /** The backend service config */
-    interface ServiceConfig<T extends OtherBaseURLKey = OtherBaseURLKey> {
+    interface ServiceConfig {
       /** The backend service base url */
       baseURL: string;
-      /** Other backend service base url map */
-      otherBaseURL: Record<T, string>;
     }
-
-    /** The backend service config map */
-    type ServiceConfigMap = Record<EnvType, ServiceConfig>;
-
-    /** The backend service response data */
-    type Response<T = unknown> = {
-      /** The backend service response code */
-      status: number;
-      code: string;
-      error?: string;
-      /** The backend service response message */
-      msg: string;
-      /** The backend service response data */
-      data: T;
-    };
-
-    /** The demo backend service response data */
-    type DemoResponse<T = unknown> = {
-      /** The backend service response code */
-      status: string;
-      /** The backend service response message */
-      message: string;
-      /** The backend service response data */
-      result: T;
-    };
   }
 }

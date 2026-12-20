@@ -2,13 +2,12 @@
 /* eslint-disable */
 import { defineProps, defineEmits, ref, watch } from 'vue';
 import { NDrawer, NDrawerContent, NForm, NFormItem, NInput, NButton, NSpace } from 'naive-ui';
-import { getAISettings, updateAISettings, deleteAISettings } from '@/service/api/ai';
+import { getAISettings, updateAISettings } from '@/service/api/ai';
+import type { HomeworkRef, Problem } from '@/service/api/types';
 
 interface Props {
-  rowData?: any;
-  course_name?: any;
-  title?: any;
-  homework_name?: any;
+  rowData?: Problem | null;
+  homework: HomeworkRef;
 }
 
 interface Emits {
@@ -39,22 +38,11 @@ const saveAISettings = () => {
     return;
   }
 
-  // merge identity information with form data into one object
-  const dataToSave = {
-    course_name: props.course_name,
-    homework_name: props.homework_name,
-    id: props.rowData.id,
-    ...aiFormData.value // merge 5 AI fields in
-  };
-
-  // call update API with one object
-  updateAISettings(dataToSave).then(({ error }) => {
+  updateAISettings({ ...props.homework, id: props.rowData.id }, aiFormData.value).then(({ error }) => {
     if (!error) {
       window.$message?.success('Update Success!');
       emit('submitted');
       emit('update:visible', false);
-    } else {
-      window.$message?.error('Unable to update, please try again.');
     }
   });
 };
@@ -64,27 +52,12 @@ const closeDrawer = () => {
   emit('update:visible', false);
 };
 
-// fill data when visibility changes
-const updateFormData = () => {
-  if (props.rowData) {
-    aiFormData.value.sample = props.rowData.sample || '';
-    aiFormData.value.sample_explanation = props.rowData.sample_explanation || '';
-    aiFormData.value.style_criteria = props.rowData.style_criteria || '';
-    aiFormData.value.implement_criteria = props.rowData.implement_criteria || '';
-    aiFormData.value.additional = props.rowData.additional || '';
-  }
-};
-
 // watch for changes in 'visible'
 watch(visible, () => {
   if (visible.value) {
     if (props.rowData && props.rowData.id) {
-      isLoading.value = 
-      getAISettings({
-        course_name: props.course_name,
-        homework_name: props.homework_name,
-        id: props.rowData.id
-      }).then(({ data, error }) => {
+      isLoading.value = true;
+      getAISettings({ ...props.homework, id: props.rowData.id }).then(({ data, error }) => {
         if (!error && data) {
           aiFormData.value.sample = data.sample || '';
           aiFormData.value.sample_explanation = data.sample_explanation || '';

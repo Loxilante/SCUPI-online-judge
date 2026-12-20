@@ -1,374 +1,204 @@
-/* eslint-disable */
 import { request } from '../request';
+import type {
+  CodeRun,
+  CodeRunForm,
+  Course,
+  CourseForm,
+  GradeForm,
+  Homework,
+  HomeworkForm,
+  HomeworkRef,
+  LatestSubmission,
+  Member,
+  NewUser,
+  PendingCodeRun,
+  Problem,
+  ProblemForm,
+  ProblemImage,
+  ProblemRef,
+  ProblemScore,
+  StudentScore,
+  Submission,
+  SubmissionResult,
+  TestCase,
+  User
+} from './types';
+import { courseUrl, homeworkUrl } from './url';
+
+// ---------- 课程 ----------
+
 export function getCourseList() {
-  return request<any>({
-    url: '/home/',
-    method: 'get'
-  });
+  return request<Course[]>({ url: '/home/', method: 'get' });
 }
 
-/**
- * 根据班级获取作业
- *
- * @param data
- * @returns
- */
-export function getHomeworkByCourse(data: { coursename: any }) {
-  return request<any>({
-    url: `/home/${data.coursename}/`,
-    method: 'get'
-  });
+export function addCourse(data: CourseForm) {
+  return request({ url: '/home/', method: 'post', data });
 }
 
-/**
- * 为某班级添加作业
- *
- * @param data
- * @returns
- */
-export function addHomeworkToCourse(
-  coursename: string,
-  data: {
-    name: string;
-    description: string;
-    due_date: any;
-  }
-) {
-  return request<any>({
-    url: `/home/${coursename}/`,
-    method: 'post',
-    data
-  });
-}
-
-/**
- * 修改作业
- *
- * @param coursename
- * @param data
- * @returns
- */
-export function updateHomeworkToCourse(
-  coursename: string,
-  data: {
-    name: string;
-    description: string;
-    due_date: any;
-  }
-) {
-  return request<any>({
-    url: `/home/${coursename}/`,
-    method: 'put',
-    data
-  });
-}
-
-/**
- * 删除作业
- *
- * @param coursename
- * @param data
- * @returns
- */
-export function removeHomeworkToCourse(coursename: string, name: string) {
-  return request<any>({
-    url: `/home/${coursename}/`,
-    method: 'DELETE',
-    data: {
-      name
-    }
-  });
-}
-
-/**
- * 添加班级
- *
- * @param data
- * @returns
- */
-export function addCourse(data: { course_name: string; students_list: string[] }) {
-  return request<any>({
-    url: '/home/',
-    method: 'post',
-    data
-  });
-}
-
-/**
- * 修改班级
- *
- * @param course_name
- * @returns
- */
-export function updateCourse(
-  course_name: string,
-  data: {
-    course_name: string;
-    students_list: string[];
-  }
-) {
-  return request<any>({
-    url: `/home/${course_name}/member/`,
-    method: 'put',
-    data: {
-      course_name: data.course_name,
-      students_list: data.students_list
-    }
-  });
+export function updateCourse(course_name: string, data: CourseForm) {
+  return request({ url: courseUrl(course_name, 'member'), method: 'put', data });
 }
 
 export function removeCourse(course_name: string) {
-  return request<any>({
-    url: `/home/`,
+  return request({ url: '/home/', method: 'delete', data: { course_name } });
+}
+
+/** 课程中的所有成员，包括教师 */
+export function getCourseUsers(course_name: string) {
+  return request<Member[]>({ url: courseUrl(course_name, 'member'), method: 'get' });
+}
+
+// ---------- 作业 ----------
+
+export function getHomeworkByCourse(data: { course_name: string }) {
+  return request<Homework[]>({ url: courseUrl(data.course_name), method: 'get' });
+}
+
+export function addHomeworkToCourse(course_name: string, data: HomeworkForm) {
+  return request({ url: courseUrl(course_name), method: 'post', data });
+}
+
+export function updateHomeworkToCourse(course_name: string, data: HomeworkForm) {
+  return request({ url: courseUrl(course_name), method: 'put', data });
+}
+
+export function removeHomeworkToCourse(course_name: string, name: string) {
+  return request({ url: courseUrl(course_name), method: 'delete', data: { name } });
+}
+
+// ---------- 题目 ----------
+
+export function getProblemByHomework(homework: HomeworkRef) {
+  return request<Problem[]>({ url: homeworkUrl(homework), method: 'get' });
+}
+
+export function getProblemDetail(problem: ProblemRef) {
+  return request<Problem[]>({ url: homeworkUrl(problem), method: 'get', params: { problem_id: problem.id } });
+}
+
+export function addProblemByHomework(homework: HomeworkRef, data: ProblemForm[]) {
+  return request<Problem[]>({ url: homeworkUrl(homework), method: 'post', data });
+}
+
+export function updateProblemByHomework(homework: HomeworkRef, data: ProblemForm[]) {
+  return request<Problem[]>({ url: homeworkUrl(homework), method: 'put', data });
+}
+
+export function removeQuestion(problem: ProblemRef) {
+  return request({ url: homeworkUrl(problem), method: 'delete', data: { delete_id: [problem.id] } });
+}
+
+export function uploadImage(problem: ProblemRef, image: File) {
+  const data = new FormData();
+  data.append('image', image);
+  data.append('name', image.name);
+  return request({
+    url: homeworkUrl(problem, 'image', problem.id),
+    method: 'post',
+    data,
+    // 默认的 application/json 会让 axios 把 FormData 转成 JSON
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+}
+
+export function removeImage(problem: ProblemRef, image_id: number) {
+  return request({
+    url: homeworkUrl(problem, 'image', problem.id),
     method: 'delete',
-    data: {
-      course_name
-    }
+    data: { image_id: [image_id] }
   });
 }
 
-export function getStudentList() {
-  return request<any>({
-    url: '/home/user/',
-    method: 'get',
-    roles:'level2'
-  });
+export function viewImage(problem: ProblemRef) {
+  return request<ProblemImage[]>({ url: homeworkUrl(problem, 'image', problem.id), method: 'get' });
 }
 
-export function getStudentListByCourseName(course_name: string) {
-  return request<any>({
-    url: `/home/${course_name}/member/`,
-    method: 'get'
-  });
+// ---------- 测试用例 ----------
+
+export function queryCodeCase(problem: ProblemRef) {
+  return request<TestCase[]>({ url: homeworkUrl(problem, 'programming', problem.id), method: 'get' });
 }
 
-/**
- * 根据作业得到题目列表
- *
- * @param course_name
- * @param home_work
- * @returns
- */
-export function getProblemByHomework(data: { course_name: any; home_work: any }) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.home_work}/`,
-    method: 'get'
-  });
+export function createCodeCase(problem: ProblemRef, data: TestCase[]) {
+  return request<TestCase[]>({ url: homeworkUrl(problem, 'programming', problem.id), method: 'post', data });
 }
 
-export function addProblemByHomework(data: { course_name: any; home_work: any }, item: any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.home_work}/`,
-    method: 'post',
-    data: item
-  });
+export function updateCodeCase(problem: ProblemRef, data: TestCase[]) {
+  return request<TestCase[]>({ url: homeworkUrl(problem, 'programming', problem.id), method: 'put', data });
 }
 
-export function updateProblemByHomework(data: { course_name: any; home_work: any }, item: any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.home_work}/`,
-    method: 'put',
-    data: item
-  });
-}
-
-export function removeQuestion(course_name: any, home_work: any, id: any) {
-  return request<any>({
-    url: `/home/${course_name}/${home_work}/`,
-    method: 'delete',
-    data: {
-      delete_id: [id]
-    }
-  });
-}
-
-export function uploadImage(data: { course_name: any; home_work: any; id: any; image: any }) {
-  const formData = new FormData();
-  formData.append('image', data.image);
-  formData.append('problem', data.id);
-  formData.append('name', data.image.name);
-  return request<any>({
-    url: `/home/${data.course_name}/${data.home_work}/image/${data.id}/`,
-    method: 'post',
-    data: formData
-  });
-}
-
-export function removeImage(data: { course_name: any; home_work: any; id: any; image_id: any }) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.home_work}/image/${data.id}/`,
-    method: 'delete',
-    data: {
-      image_id: [data.image_id]
-    }
-  });
-}
-
-export function viewImage(course_name: any, home_work: any, id: any) {
-  return request<any>({
-    url: `/home/${course_name}/${home_work}/image/${id}/`,
-    method: 'get'
-  });
-}
-
-export function getProblemDetail(data: { course_name: any; home_work: any; id: any }) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.home_work}/`,
-    method: 'get',
-    params: {
-      problem_id: data.id
-    }
-  });
-}
-/**
- * 运行代码接口
- *
- * @param data
- * @returns
- */
-export function runcode(data: any) {
-  return request<any>({
-    url: `/runcode/`,
-    method: 'post',
-    data
-  });
-}
-
-/**
- * 代码提交接口
- *
- * @param data
- * @returns
- */
-export function codeSubmit(data: any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/submit/`,
-    method: 'post',
-    data: {
-      id: data.id,
-      content_answer: data.content_answer
-    }
-  });
-}
-
-export function createCodeCase(data: any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/programming/${data.id}/`,
-    method: data.isUpdate ? 'put' : 'post',
-    data: data.params
-  });
-}
-
-export function queryCodeCase(data: any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/programming/${data.id}/`,
-    method: 'get'
-  });
-}
-
-export function removeCodeCase(data: any, delete_id: any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/programming/${data.id}/`,
+export function removeCodeCase(problem: ProblemRef, delete_id: number) {
+  return request({
+    url: homeworkUrl(problem, 'programming', problem.id),
     method: 'delete',
     data: { delete_id: [delete_id] }
   });
 }
 
-export function viewSubmissionRecord(data: any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/${data.id}/${data.username}/`,
-    method: 'get'
-  });
+// ---------- 提交与判题 ----------
+
+/** 预运行代码。返回运行 id，结果用 getCodeRun 查询 */
+export function runcode(data: CodeRunForm) {
+  return request<PendingCodeRun>({ url: '/runcode/', method: 'post', data });
 }
 
-export function getAllUsers(data: any) {
-  return request<any>({
-    url: `/home/user/`,
-    method: 'get',
-    roles:'level2'
-  });
+export function getCodeRun(id: string) {
+  return request<CodeRun>({ url: `/runcode/${id}/`, method: 'get' });
 }
 
-export function getCourseUsers(courseName: any) {
-  return request<any>({
-    url: `/home/${courseName}/member/`,
-    method: 'get',
-    roles:'level2'
-  });
-}
-
-
-export function createUser(data: any) {
-  return request<any>({
-    url: `/home/user/`,
+/** 提交答案。编程题返回时尚未判题，结果用 getSubmissionResult 查询 */
+export function codeSubmit(problem: ProblemRef, content_answer: string) {
+  return request<SubmissionResult>({
+    url: homeworkUrl(problem, 'submit'),
     method: 'post',
-    data
+    data: { id: problem.id, content_answer }
   });
 }
 
-export function queryUser(username: string) {
-  return request<any>({
-    url: `/home/user/${username}/`,
-    method: 'get'
-  });
+export function getSubmissionResult(homework: HomeworkRef, submission_id: number) {
+  return request<SubmissionResult>({ url: homeworkUrl(homework, 'submission', submission_id), method: 'get' });
 }
 
-export function updateUser(data: any) {
-  return request<any>({
-    url: `/home/user/${data.new_username}/`,
-    method: 'put',
-    data:{
-      old_password:data.new_user_password,
-      new_password:data.new_user_other_password
-    }
-  });
+/** 某位学生在一道题目上的全部提交 */
+export function viewSubmissionRecord(problem: ProblemRef, username: string) {
+  return request<Submission[]>({ url: homeworkUrl(problem, problem.id, username), method: 'get' });
 }
 
-export function removeUser(username:string) {
-  return request<any>({
-    url: `/home/user/`,
-    method: 'delete',
-    data:{
-      delete_username:username
-    }
-  });
+/** 所有成员在一道题目上的最新提交 */
+export function getQuestionRecords(problem: ProblemRef) {
+  return request<LatestSubmission[]>({ url: homeworkUrl(problem, problem.id, 'all'), method: 'get' });
 }
 
-export function getQuestionRecords(data:any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/${data.id}/all/`,
-    method: 'get'
-  });
+export function commentForQuestion(problem: ProblemRef, data: GradeForm) {
+  return request({ url: homeworkUrl(problem, problem.id), method: 'put', data });
 }
 
-export function getHomeworkRecords(data:any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/getstuscore/all/`,
-    method: 'get'
-  });
+export function removeSubmission(problem: ProblemRef, submission_id: number) {
+  return request({ url: homeworkUrl(problem, problem.id), method: 'delete', data: { delete_id: [submission_id] } });
 }
 
-export function getHomeworkByStudenetIdRecords(data:any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/getscore/${data.username}/`,
-    method: 'get'
-  });
+// ---------- 成绩 ----------
+
+/** 所有成员的作业总得分 */
+export function getHomeworkRecords(homework: HomeworkRef) {
+  return request<StudentScore[]>({ url: homeworkUrl(homework, 'getstuscore', 'all'), method: 'get' });
 }
 
-
-export function commentForQuestion(data:any,params:any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/${data.id}/`,
-    method: 'put',
-    data:params
-  });
+/** 某位学生在作业中每道题的得分 */
+export function getHomeworkByStudenetIdRecords(data: HomeworkRef & { username: string }) {
+  return request<ProblemScore[]>({ url: homeworkUrl(data, 'getscore', data.username), method: 'get' });
 }
 
+// ---------- 账户 ----------
 
-export function removeCommentForQuestion(data:any,params:any) {
-  return request<any>({
-    url: `/home/${data.course_name}/${data.homework_name}/${data.id}/`,
-    method: 'delete',
-    data:params
-  });
+export function getAllUsers() {
+  return request<User[]>({ url: '/home/user/', method: 'get' });
+}
+
+export function createUser(data: NewUser) {
+  return request({ url: '/home/user/', method: 'post', data });
+}
+
+export function removeUser(delete_username: string) {
+  return request({ url: '/home/user/', method: 'delete', data: { delete_username } });
 }

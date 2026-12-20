@@ -16,12 +16,13 @@ import {
   uploadImage
 } from '@/service/api/course';
 import { getAPIKeys } from '@/service/api/ai';
+import type { HomeworkRef, Problem, ProblemType } from '@/service/api/types';
 // @ts-ignore
 import List from './List.vue';
 // @ts-ignore
 import Choice from './Choice.vue'
 //@ts-ignore
-import { useResolve } from '@/hooks/problem/useResolve'
+import { type ProblemItem, useResolve } from '@/hooks/problem/useResolve'
 import { nextTick } from 'vue';
 
 defineOptions({
@@ -40,9 +41,8 @@ interface Props {
   /** the type of operation */
   operateType: OperateType;
   /** the edit row data */
-  rowData?: any;
-  course_name?: any;
-  homework_name?: any;
+  rowData?: Problem | null;
+  homework: HomeworkRef;
 }
 
 const props = defineProps<Props>();
@@ -74,7 +74,7 @@ const options = ref([
   }
 ]);
 
-const userAPIKeyOptions = ref([]);
+const userAPIKeyOptions = ref<{ label: string; value: number }[]>([]);
 
 const visible = defineModel<boolean>('visible', {
   default: false
@@ -93,16 +93,14 @@ const title = computed(() => {
 
 type Model = {
   title: string;
-  content_problem: any;
+  content_problem: ProblemItem[];
   score: any;
-  type: string;
+  type: ProblemType;
   stem: string;
   response_limit: any;
   non_programming_answer: string;
   allow_ai: boolean;
   selected_key: number | null;
-  stylescore: number | null;
-  implescore: number | null;
   sample: string;
   sample_explanation: string;
   style_criteria: string;
@@ -125,8 +123,6 @@ function createDefaultModel(): Model {
     non_programming_answer: '',
     allow_ai: false,
     selected_key: null,
-    implescore: null,
-    stylescore: null,
     sample: '',
     sample_explanation: '',
     style_criteria: '',
@@ -159,7 +155,7 @@ function handleUpdateModelWhenEdit() {
     nextTick(()=>{
         markdownStem.value.update(model.stem)
     })
-    getImageList({course_name:props.course_name,homework_name:props.homework_name,id:id.value}).then((images)=>{
+    getImageList({ ...props.homework, id: id.value }).then((images)=>{
       imageList.value = images;
     })
   }
@@ -171,49 +167,32 @@ function closeDrawer() {
 
 async function handleSubmit() {
   await validate();
-  const resolveItem = resolveContentProblem(model.type, model.content_problem,model.stem);
+  const { stem, ...fields } = model;
+  const form = {
+    ...fields,
+    ...resolveContentProblem(model.type, model.content_problem, stem),
+    // 留空表示不限制提交次数
+    response_limit: model.response_limit === '' ? null : model.response_limit
+  };
   if (props.operateType === 'add') {
     // request
-    addProblemByHomework({ course_name: props.course_name, home_work: props.homework_name }, [
-      {
-        ...model,
-        content_problem: resolveItem?.content_problem,
-        non_programming_answer: resolveItem?.non_programming_answer
-      }
-    ]).then(async ({ error, data }) => {
+    addProblemByHomework(props.homework, [form]).then(async ({ error, data }) => {
       if (!error) {
         window.$message?.success($t('Add Success!'));
         if (imageList.value.length > 0) {
-          uploadImage({
-            course_name: props.course_name,
-            home_work: props.homework_name,
-            id: data[0].id,
-            image: imageList.value[0].file
-          });
+          uploadImage({ ...props.homework, id: data[0].id }, imageList.value[0].file);
         }
         closeDrawer();
         emit('submitted');
       }
     });
   } else {
-    updateProblemByHomework({ course_name: props.course_name, home_work: props.homework_name }, [
-      {
-        ...model,
-        content_problem: resolveItem?.content_problem,
-        non_programming_answer: resolveItem?.non_programming_answer,
-        id: id.value
-      }
-    ]).then(async ({ error }) => {
+    updateProblemByHomework(props.homework, [{ ...form, id: id.value }]).then(async ({ error }) => {
       if (!error) {
         window.$message?.success($t('Update Success!'));
         let result:any = imageList.value.filter((item:any)=>item.status==='pending')
         if (result.length > 0) {
-          uploadImage({
-            course_name: props.course_name,
-            home_work: props.homework_name,
-            id: id.value,
-            image: result[0].file
-          });
+          uploadImage({ ...props.homework, id: id.value }, result[0].file);
         }
 
         closeDrawer();
@@ -227,12 +206,7 @@ async function handleSubmit() {
 // }
 const handleRemove = (data: any) => {
   if (data.file.id) {
-    removeImage({
-      course_name: props.course_name,
-      home_work: props.homework_name,
-      id: id.value,
-      image_id: data.file.id
-    });
+    removeImage({ ...props.homework, id: id.value }, data.file.id);
   }
 };
 const handleUploadChange = (data: { fileList: any[] }) => {
@@ -248,7 +222,7 @@ watch(visible, () => {
         // 将从API返回的数据格式化为 NSelect 需要的 { label, value } 格式
         userAPIKeyOptions.value = data.map(apikey => ({
           label: `${apikey.platform} - ${apikey.name || 'Default'}`, // 例如 "DeepSeek - 我的备用Key"
-          value: apikey.id // value 应该是 apikey 的唯一ID
+          value: apikey.id
         }));
       }
     });

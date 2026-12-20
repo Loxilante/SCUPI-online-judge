@@ -39,10 +39,11 @@ const themeStore = useThemeStore();
         />
       </KeepAlive> 
 -->
+      <!-- 课程、作业和题目都在 query 中，query 变化时也要重新加载页面 -->
       <component
         :is="Component"
         v-if="appStore.reloadFlag"
-        :key="route.path"
+        :key="route.fullPath"
         :class="{ 'p-16px': showPadding }"
         class="flex-grow bg-layout transition-300"
       />

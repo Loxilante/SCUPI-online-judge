@@ -4,7 +4,7 @@ WORKDIR /app
 COPY . .
 
 RUN npm install -g pnpm@8.15.1
-RUN pnpm install
+RUN pnpm install --frozen-lockfile
 
 RUN pnpm run build
 

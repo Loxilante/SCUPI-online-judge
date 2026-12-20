@@ -42,8 +42,8 @@ async function handleSubmit() {
     username: model.username,
     new_password: model.new_password,
     old_password: model.password
-  }).then(() => {
-    toLogin(undefined, '/home/editor');
+  }).then(({ error }) => {
+    if (!error) toLogin(undefined, '/home/editor');
   });
 }
 </script>

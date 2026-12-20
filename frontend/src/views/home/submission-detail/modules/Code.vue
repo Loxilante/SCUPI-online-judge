@@ -1,96 +1,78 @@
 <script setup lang="ts">
-/* eslint-disable */
-import { Problem } from './problem.d'
-import { defineProps, ref, defineExpose } from 'vue'
-import { useMessage } from 'naive-ui'
-//@ts-ignore
-import aceEditor from '@/components/custom/aceEditor.vue';
-//@ts-ignore
-import { VMarkdownView } from 'vue3-markdown'
-import 'vue3-markdown/dist/style.css'
-import { nextTick,watch } from 'vue';
-const props = defineProps<{ item: Problem,submitted:boolean, imageList: any[], course_name: any; homework_name: any, id: any,mode?:any }>();
-const valueRef = ref('main')
-const panelsRef = ref([{ label: 'main', codeAnserList: [] }])
-const visible = ref(false)
-const codeMapRef:any = ref({});
-const message = useMessage()
-const fileName = ref("")
-const updatePanel = (panels?: any) => {
-  if(panels){
-    panelsRef.value = [...panels]
-    valueRef.value = panelsRef.value[0].label
-  }
-  nextTick(()=>{
-    panelsRef.value.forEach((item:any,index:number)=>{
-      codeMapRef.value[index] && codeMapRef.value[index].update(item.codeAnserList)
-    })
-  })
-}
-defineExpose({
-  updatePanel
-})
-const emit = defineEmits(['getData']);
-function onPositiveClick() {
-  if (fileName.value == '') {
-    message.error("fileName is empty")
-    return
-  }
-  panelsRef.value.push({
-    label: fileName.value,
-    codeAnserList: []
-  })
-  valueRef.value = fileName.value
-  visible.value = false
-}
-function onNegativeClick() {
-  visible.value = false
-}
-watch(valueRef,()=>{
-  updatePanel()
-})
+import { computed, ref, watch } from 'vue';
+import { VMarkdownView } from 'vue3-markdown';
+import 'vue3-markdown/dist/style.css';
+import AceEditor from '@/components/custom/aceEditor.vue';
+import type { ProblemView, UploadedImage } from '@/hooks/problem/useResolve';
+import type { CodeAnswer } from '@/utils/answer';
+
+const props = defineProps<{ item: ProblemView; imageList: UploadedImage[]; code: CodeAnswer | null }>();
+
+const mode = computed(() => (props.code?.language === 'java' ? 'java' : 'c_cpp'));
+const activeFile = ref('');
+/** 切换提交后重新创建编辑器，编辑器只在创建时读取内容 */
+const version = ref(0);
+
+watch(
+  () => props.code,
+  code => {
+    version.value += 1;
+    activeFile.value = code?.files[0]?.name ?? '';
+  },
+  { immediate: true }
+);
 </script>
+
 <template>
   <div class="code">
     <div class="left" :style="{ width: '500px' }">
-      <VMarkdownView :content="props.item.stem"></VMarkdownView>
+      <VMarkdownView :content="props.item.stem" mode="light" />
       <div class="images">
-        <img v-for="(img, index) in props.imageList" :key="index" class="img" :src="img.file" />
+        <img v-for="img in props.imageList" :key="img.id" class="img" :src="img.file" />
       </div>
-      <div class="item" v-for="(item, index) in props.item.content_problem" :key="index">
+      <div v-for="(item, index) in props.item.content_problem" :key="index" class="item">
         <VMarkdownView :content="item.question" mode="light" />
       </div>
     </div>
     <div class="right" :style="{ width: 'calc(100% - 500px)' }">
-      <n-tabs style="height:100%" v-model:value="valueRef" type="card" tab-style="min-width: 80px;">
-        <n-tab-pane style="height:100%" v-for="(panel,index) in panelsRef" :key="panel.label" :name="panel.label">
+      <NTabs
+        v-if="props.code"
+        :key="version"
+        v-model:value="activeFile"
+        style="height: 100%"
+        type="card"
+        tab-style="min-width: 80px;"
+      >
+        <NTabPane v-for="(file, index) in props.code.files" :key="file.name" style="height: 100%" :name="file.name">
           <div class="editorItem">
-            <aceEditor :ref="(el)=>{
-              codeMapRef[index] = el;
-            }" :mode="props.mode" :disabled="true" :idKey="panel" width="100%" height="calc(100% - 28px)">
-            </aceEditor>
+            <AceEditor
+              :value="[{ question: file.content }]"
+              :just-for-code="true"
+              :mode="mode"
+              :disabled="true"
+              :id-key="`-view-${version}-${index}`"
+              width="100%"
+              height="calc(100% - 28px)"
+            />
           </div>
-        </n-tab-pane>
-      </n-tabs>
+        </NTabPane>
+      </NTabs>
     </div>
-    <n-modal preset="dialog" title="Code FileName" @positive-click="onPositiveClick" @negative-click="onNegativeClick"
-      positive-text="Confirm" negative-text="Cancel" v-model:show="visible">
-      <div>
-        <n-input v-model:value="fileName" placeholder="Please Input Code FileName" />
-      </div>
-    </n-modal>
   </div>
 </template>
+
 <style scoped>
 .code {
-  height: calc(100% - 140px);
+  display: flex;
+  flex: 1;
+  min-height: 0;
   margin-top: 10px;
 }
 
 .left,
 .right,
 .editorItem,
-.editorItem>div {
+.editorItem > div {
   height: 100%;
 }
 
@@ -100,51 +82,7 @@ watch(valueRef,()=>{
   overflow-y: auto;
 }
 
-.code {
-  display: flex;
-}
-
 .editorItem {
   margin-top: 12px;
-}
-
-.buttonGroup,
-.button-flex {
-  display: flex;
-}
-
-.button-flex {
-  align-items: center;
-}
-
-.buttonGroup {
-  align-items: center;
-  position: fixed;
-  padding-right: 20px;
-  right: 0;
-  width: 100%;
-  height: 120px;
-  display: flex;
-  align-items: center;
-  bottom: 0;
-  z-index: 200;
-  background-color: #fff;
-  justify-content: flex-end;
-  box-shadow: 1px 1px 12px rgba(0, 0, 0, .2);
-}
-
-.button-input {
-  margin-right: 20px;
-  width: 700px;
-  display: flex;
-  align-items: center;
-}
-
-.submit-btns {
-  display: flex;
-}
-
-.submit-btn {
-  margin-right: 8px;
 }
 </style>

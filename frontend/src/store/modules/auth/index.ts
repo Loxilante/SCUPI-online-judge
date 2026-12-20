@@ -3,11 +3,12 @@ import { defineStore } from 'pinia';
 import { useLoading } from '@sa/hooks';
 import { SetupStoreId } from '@/enum';
 import { useRouterPush } from '@/hooks/common/router';
-import { fetchGetUserInfo, fetchLogin } from '@/service/api';
+import { fetchGetUserInfo, fetchLogin, fetchLogout } from '@/service/api';
+import type { LoginResult } from '@/service/api/types';
 import { localStg } from '@/utils/storage';
 import { $t } from '@/locales';
 import { useRouteStore } from '../route';
-import { clearAuthStorage, getToken, getUserInfo } from './shared';
+import { clearAuthStorage, getRefreshToken, getToken, getUserInfo } from './shared';
 
 export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   const routeStore = useRouteStore();
@@ -33,6 +34,14 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     }
 
     routeStore.resetStore();
+  }
+
+  /** Logout, the refresh token is revoked by the backend */
+  async function logout() {
+    const refresh = getRefreshToken();
+    if (refresh) fetchLogout(refresh);
+
+    await resetStore();
   }
 
   /**
@@ -68,7 +77,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     endLoading();
   }
 
-  async function loginByToken(loginToken: any, userName: string) {
+  async function loginByToken(loginToken: LoginResult, userName: string) {
     // 1. stored in the localStorage, the later requests need it in headers
     localStg.set('token', loginToken.access);
     localStg.set('refreshToken', loginToken.refresh);
@@ -95,9 +104,9 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     return false;
   }
 
-  async function refreshToken(loginToken: any) {
-    localStg.set('token', loginToken.access);
-    token.value = loginToken.access;
+  function refreshToken(access: string) {
+    localStg.set('token', access);
+    token.value = access;
   }
 
   return {
@@ -106,6 +115,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     isLogin,
     loginLoading,
     resetStore,
+    logout,
     refreshToken,
     login
   };

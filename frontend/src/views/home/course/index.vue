@@ -37,7 +37,7 @@ const { columns, filteredColumns, data, loading, getData } = useTable<any, typeo
       align: 'center',
       render: row => {
         return (
-          <RouterLink to={`/home/homework?course_name=${encodeURIComponent(row.course_name)}`}>
+          <RouterLink to={{ path: '/home/homework', query: { course_name: row.course_name } }}>
             {row.course_name}
           </RouterLink>
         );
@@ -89,7 +89,8 @@ function handleEdit(course_name: string) {
 }
 
 async function handleDelete(course_name: string) {
-  removeCourse(course_name).then(() => {
+  removeCourse(course_name).then(({ error }) => {
+    if (error) return;
     window.$message?.success($t('common.deleteSuccess'));
     getData();
   });

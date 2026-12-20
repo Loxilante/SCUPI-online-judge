@@ -1,46 +1,20 @@
 /**
  * Create service config by current env
  *
+ * The backend address is set by VITE_SERVICE_BASE_URL in .env.development and .env.production. Use .env.local or
+ * .env.production.local to override it without changing the repository.
+ *
  * @param env The current env
  */
-export function createServiceConfig(env: Env.ImportMeta) {
-  const mockURL = 'https://ojapi.loxilante.uno';
-
-  const serviceConfigMap: App.Service.ServiceConfigMap = {
-    dev: {
-      baseURL: mockURL,
-      otherBaseURL: {
-        demo: mockURL
-      }
-    },
-    test: {
-      baseURL: mockURL,
-      otherBaseURL: {
-        demo: mockURL
-      }
-    },
-    prod: {
-      baseURL: mockURL,
-      otherBaseURL: {
-        demo: mockURL
-      }
-    }
-  };
-
-  const { VITE_SERVICE_ENV = 'dev' } = env;
-
-  return serviceConfigMap[VITE_SERVICE_ENV];
-}
-
-/**
- * Get proxy pattern of service url
- *
- * @param key If not set, will use the default key
- */
-export function createProxyPattern(key?: App.Service.OtherBaseURLKey) {
-  if (!key) {
-    return '/pro-api/pro-api';
+export function createServiceConfig(env: Env.ImportMeta): App.Service.ServiceConfig {
+  if (!env.VITE_SERVICE_BASE_URL) {
+    throw new Error('VITE_SERVICE_BASE_URL is not set');
   }
 
-  return `/proxy-${key}`;
+  return { baseURL: env.VITE_SERVICE_BASE_URL.replace(/\/+$/, '') };
+}
+
+/** Get proxy pattern of service url */
+export function createProxyPattern() {
+  return '/proxy-api';
 }
