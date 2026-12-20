@@ -1,0 +1,7 @@
+# 判题任务队列。只监听本机，不要改成对外暴露。
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"

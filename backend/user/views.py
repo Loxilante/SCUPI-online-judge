@@ -1,272 +1,163 @@
-from django.contrib import auth
-from django.http import HttpResponseRedirect
-from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from django.contrib.auth.hashers import check_password
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from django.shortcuts import render, HttpResponse
-from django.views import View
-from rest_framework.views import APIView
-from rest_framework import serializers
-from rest_framework.response import Response
-from rest_framework.generics import GenericAPIView
-from rest_framework.mixins import ListModelMixin, CreateModelMixin, RetrieveModelMixin, UpdateModelMixin, \
-    DestroyModelMixin
-from rest_framework.generics import ListCreateAPIView, \
-    RetrieveUpdateDestroyAPIView  # 继承了ListModelMixin, CreateModelMixin, RetrieveModelMixin, UpdateModelMixin, DestroyModelMixin
-from rest_framework.viewsets import GenericViewSet, ViewSet, ModelViewSet
-from django.contrib.auth.models import User, Group
-from django.contrib.auth.hashers import make_password
-from urllib.parse import quote
-from course.models import Message
-from course.views import GroupSerializer
+"""用户系统：登录、注销、续期，以及账户的增删改查。
 
-"""用户系统
-    用户系统主要实现的功能为用户账户的增删改查，处理账号的登录，注销与续期
-    用户分为三种角色：administrator，teacher，student分别拥有不同的权限
-    系统通过token的方式确认用户是否登录，jwt-token的记录的内容延续时间等都可以在/scupioj/setting.py中进行设置
-    access token负责认证，refresh token负责续期，当access token过期之后可通过refresh token重新申请一个access token，当
-    refresh token过期之后需要重新登录
+用户分为 administrator、teacher、student 三种角色，见 roles.py。
+登录后得到 access 和 refresh 两个 token：access 放在请求头中用于认证，过期后用 refresh 换取新的。
+账户沿用 Django 的 User 模型，username 为学号，first_name 为中文名。
 """
+from django.contrib import auth
+from django.contrib.auth.models import Group, User
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers, status
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from .roles import ROLES, STUDENT, get_role, is_administrator, is_staff_member
+
 
 class LoginView(APIView):
-    """
-    登录视图，用于处理账号登录
-    api编号：01
-    路由：login/
-    描述：接受用户的账号与密码，由于使用auth数据库的原因将“username”作为账号，“first_name”作为中文名
-          验证通过后设置cookie：username，role，first_name，access，refresh
-          session：sessionid（django自动设置，没有显式写出），username，role，first_name
-    """
+    """登录。路由：login/。api编号：01"""
+
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request, *args, **kwargs):
-
-        username = request.data.get('username')
-        password = request.data.get('password')
-
-        user = auth.authenticate(request, username=username, password=password)
+        user = auth.authenticate(
+            request, username=request.data.get('username'), password=request.data.get('password'),
+        )
         if user is None:
-            return Response({"error": "Invalid username or password"}, status=status.HTTP_401_UNAUTHORIZED)
-
-        auth.login(request, user)
-        request.session['username'] = username
-        if user.groups.filter(name="administrator").exists():
-            role = "administrator"
-        elif user.groups.filter(name="teacher").exists():
-            role = "teacher"
-        else:
-            role = "student"
-        request.session['role'] = role
-        request.session['first_name'] = user.first_name
+            return Response({'error': 'Invalid username or password'}, status=status.HTTP_401_UNAUTHORIZED)
         refresh = RefreshToken.for_user(user)
-        response = Response({
+        return Response({
             'refresh': str(refresh),
             'access': str(refresh.access_token),
-            'role':role,
-            'first_name':user.first_name,
-            'username': username,
-        }, status=status.HTTP_200_OK)
-
-        response.set_cookie('username', user.username, samesite='None', secure=True)
-        response.set_cookie('role', role, samesite='None', secure=True)
-        response.set_cookie('first_name',quote(user.first_name.encode('utf-8')), samesite='None', secure=True)
-        response.set_cookie('access', refresh.access_token, samesite='None', secure=True)
-        response.set_cookie('refresh', refresh, samesite='None', secure=True)
-        response.set_cookie('username', username, samesite='None', secure=True)
-
-        return response
+            'role': get_role(user),
+            'first_name': user.first_name,
+            'username': user.username,
+        })
 
 
-class logoutView(APIView):
+class LogoutView(APIView):
+    """注销，使传入的 refresh token 失效。路由：logout/。api编号：02
+
+    不要求登录：access token 过期后也应当能够注销。
     """
-    注销视图，用于注销账号
-    路由：logout/
-    api编号：02
-    """
-    permission_classes = [IsAuthenticated]
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
 
     def post(self, request, *args, **kwargs):
-        auth.logout(request)
-        return Response({"success": "Logout successful"}, status=status.HTTP_204_NO_CONTENT)
+        try:
+            RefreshToken(request.data.get('refresh')).blacklist()
+        except TokenError:
+            pass  # 已经失效的 token 不需要处理
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class TokenRefreshView(APIView):
-    """
-    access token续期视图，用于access token续期
-    路由：refresh/
-    api编号：03
-    """
+    """用 refresh token 换取新的 access token。路由：refresh/。api编号：03"""
+
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request, *args, **kwargs):
-        refresh_token = request.data.get('refresh')
-        token = RefreshToken(refresh_token)
-
-        response = Response({
-            'access': str(token.access_token),  # 保留原有的返回数据
-        }, status=status.HTTP_200_OK)
-
-        response.set_cookie('access', str(token.access_token), samesite='None', secure=True)
-        return response
+        serializer = TokenRefreshSerializer(data=request.data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except (TokenError, AuthenticationFailed, User.DoesNotExist):
+            return Response({'error': '登录已过期，请重新登录'}, status=status.HTTP_401_UNAUTHORIZED)
+        return Response({'access': serializer.validated_data['access']})
 
 
-class UserSerializers(serializers.ModelSerializer):
+class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = "__all__"
         fields = ['username', 'email', 'first_name']
-        extra_kwargs = {
-            'username': {'read_only': True},
-            'first_name': {'read_only': True},
-            'email': {'read_only': True},
-        }
+
+
+class NewUserSerializer(serializers.Serializer):
+    new_username = serializers.CharField(max_length=150, validators=User._meta.get_field('username').validators)
+    new_user_password = serializers.CharField(max_length=128, trim_whitespace=False)
+    new_user_email = serializers.EmailField(required=False, allow_blank=True, default='')
+    new_user_first_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default='')
+    new_user_group = serializers.CharField(required=False, allow_blank=True, default=STUDENT)
+
+    def validate_new_user_group(self, value):
+        value = value or STUDENT
+        if value not in ROLES:
+            raise serializers.ValidationError('unknown group')
+        return value
 
 
 class UserView(APIView):
-    
+    """路由：home/user/ 和 home/user/<str:username>/"""
+
     permission_classes = [IsAuthenticated]
 
-    
+    def require_administrator(self):
+        if not is_administrator(self.request.user):
+            raise PermissionDenied('只有管理员可以执行此操作')
+
     def get(self, request, *args, **kwargs):
         """
-        获取用户信息 username，email，first_name
-        1. 获取单个用户信息
-        权限：student只可以查看自己的信息，teacher与administrator可以查看所有用户信息
-        路由：home/user/<int:username>/
-        api编号：04
-        
-        2. 获取所有用户信息
-        权限：teacher，administrator
-        路由：home/user/
-        api编号：05
+        home/user/<str:username>/：单个用户的信息，学生只能查看自己。api编号：04
+        home/user/：所有用户的信息，仅教师和管理员。api编号：05
         """
         username = kwargs.get('username')
-        this_user = User.objects.filter(username=request.session.get('username')).first()
-        if username:
-            user = User.objects.filter(username=username).first()
+        if username != request.user.username and not is_staff_member(request.user):
+            raise PermissionDenied("You don't have permission to view user")
+        if username is None:
+            return Response(UserSerializer(User.objects.order_by('id'), many=True).data)
+        return Response(UserSerializer(get_object_or_404(User, username=username)).data)
 
-            if not user:
+    def put(self, request, *args, **kwargs):
+        """修改密码。路由：home/user/<str:username>/。api编号：06
 
-                return Response({"error": "Invalid username"}, status=status.HTTP_400_BAD_REQUEST)
-            if str(username) == str(this_user.username) or this_user.groups.filter(
-                    name="teacher").exists() or this_user.groups.filter(name="administrator").exists():
-                # 只有本人或者是老师或者是管理员才能查看;
-
-                serializer = UserSerializers(user)
-                return Response(serializer.data, status=status.HTTP_200_OK)
-            else:
-                return Response({"error": "You don't have permission to view this user"},
-                                status=status.HTTP_403_FORBIDDEN)
-        else:
-            if this_user.groups.filter(name="teacher").exists() or this_user.groups.filter(
-                    name="administrator").exists():
-                # 只有老师或者是管理员才能查看所有用户
-                users = User.objects.all()
-                serializer = UserSerializers(users, many=True)
-                return Response(serializer.data, status=status.HTTP_200_OK)
-            else:
-                return Response({"error": "You don't have permission to view user"}, status=status.HTTP_403_FORBIDDEN)
-
-   
-    def put(self, request, *args, **kwargs): 
+        用户只能修改自己的密码，且需要正确的旧密码。管理员修改他人密码时 old_password 可以随意填写。
+        修改后该用户之前的 token 全部失效，需要重新登录。
         """
-        修改用户密码
-        权限：teacher，student只能修改自己的密码，administrator可以修改所有人的密码（但还是需要填写old_password字段，可以乱填）
-        路由：home/user/<int:username>/
-        api编号：06
-        """
-        this_user = User.objects.filter(username=request.session.get('username')).first()
-        username = kwargs.get('username')
-        user = User.objects.filter(username=username).first()
+        user = request.user
+        if kwargs.get('username') != user.username:
+            self.require_administrator()
+            user = get_object_or_404(User, username=kwargs.get('username'))
 
-        if str(username) == str(this_user.username) or this_user.groups.filter(name="administrator").exists():
-            # 只有本人或者是管理员才能修改
-            if not user:
-                return Response({"error": "Invalid username"}, status=status.HTTP_400_BAD_REQUEST)
-
-            old_password = request.data.get("old_password")
-            new_password = request.data.get("new_password")
-
-            if not old_password or not new_password:
-                return Response({"error": "Old password and new password are required."},
-                                status=status.HTTP_400_BAD_REQUEST)
-
-            if not check_password(old_password, user.password) and not this_user.groups.filter(
-                    name="administrator").exists():
-                # 管理员可以不用输入正确的旧密码
-                return Response({"error": "Old password is incorrect."}, status=status.HTTP_400_BAD_REQUEST)
-
-            user.set_password(new_password)
-            user.save()
-
-            if not this_user.groups.filter(name="administrator").exists():
-                # 管理员修改密码不需要重新登录
-                auth.logout(request)
-
-            return Response({"success": "Password updated successfully, now logout if you are not admin."},
-                            status=status.HTTP_200_OK)
-        else:
-            return Response({"error": "You don't have permission to update this user"},
-                            status=status.HTTP_403_FORBIDDEN)
-
+        old_password, new_password = request.data.get('old_password'), request.data.get('new_password')
+        if not all(isinstance(value, str) and value for value in (old_password, new_password)):
+            raise ValidationError({'error': 'Old password and new password are required.'})
+        if user == request.user and not user.check_password(old_password):
+            raise ValidationError({'error': 'Old password is incorrect.'})
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
+        return Response({'success': 'Password updated successfully, please log in again.'})
 
     def post(self, request, *args, **kwargs):
-        """
-        创建新用户
-        权限：administrator
-        路由：home/user/
-        api编号：07
-        """
-        this_user = User.objects.filter(username=request.session.get('username')).first()
-        if this_user.groups.filter(name="administrator").exists():
-            # 只有管理员可以创建用户
-            try:
-                user = User.objects.create_user(username=request.data.get('new_username'),
-                                                password=request.data.get('new_user_password'),
-                                                email=request.data.get('new_user_email'))
-            except:
-                return Response({"error": "Invalid username or password"}, status=status.HTTP_400_BAD_REQUEST)
-            user.first_name = request.data.get('new_user_first_name')
-            user.save()
-            if (request.data.get('new_user_group') == 'administrator'):
-                administrator, created = Group.objects.get_or_create(name='administrator')
-                administrator.user_set.add(user)
-            elif (request.data.get('new_user_group') == 'teacher'):
-                teacher, created = Group.objects.get_or_create(name='teacher')
-                teacher.user_set.add(user)
- 
-
-            elif (request.data.get('new_user_group') == 'student'):
-                student, created = Group.objects.get_or_create(name='student')
-
-                student.user_set.add(user)
-
-            return Response({"success": "User created successfully"}, status=status.HTTP_200_OK)
-        else:
-            return Response({"error": "You don't have permission to create user"}, status=status.HTTP_403_FORBIDDEN)
-
-            # 删除用户
+        """创建用户，仅管理员。路由：home/user/。api编号：07"""
+        self.require_administrator()
+        serializer = NewUserSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=data['new_username'], password=data['new_user_password'],
+                    email=data['new_user_email'], first_name=data['new_user_first_name'],
+                )
+                group, _ = Group.objects.get_or_create(name=data['new_user_group'])
+                user.groups.add(group)
+        except IntegrityError:
+            raise ValidationError({'error': 'User already exists'}) from None
+        return Response({'success': 'User created successfully'})
 
     def delete(self, request, *args, **kwargs):
-        """
-        删除用户
-        权限：administrator
-        路由：home/user/
-        api编号：08
-        """
-        this_user = User.objects.filter(username=request.session.get('username')).first()
-        if this_user.groups.filter(name="administrator").exists():
-            # 只有管理员可以删除用户
-            try:
-                user = User.objects.get(username=request.data.get('delete_username'))
-            except User.DoesNotExist:
-                return Response({"error": "Invalid username"}, status=status.HTTP_400_BAD_REQUEST)
-
-            user.delete()
-
-            return Response({"success": "User deleted successfully"}, status=status.HTTP_200_OK)
-        else:
-            return Response({"error": "You don't have permission to delete user"}, status=status.HTTP_403_FORBIDDEN)
+        """删除用户，仅管理员。路由：home/user/。api编号：08"""
+        self.require_administrator()
+        user = User.objects.filter(username=request.data.get('delete_username')).first()
+        if user is None:
+            return Response({'error': 'Invalid username'}, status=status.HTTP_400_BAD_REQUEST)
+        user.delete()
+        return Response({'success': 'User deleted successfully'})
