@@ -27,13 +27,22 @@ Base URLs:
 
 - HTTP Authentication, scheme: bearer
 
+除登录、注销和续期外，所有接口都需要在请求头中带上 `Authorization: Bearer <access token>`，不使用 cookie。token 无效或过期时返回 401。
+
+通用规则：
+
+- 课程名和作业名出现在路径中时需要做 URL 编码。
+- 课程相关的接口仅限课程成员和管理员访问，其他人得到 403；课程、作业或题目不存在，或者不属于路径中的上一级时返回 404。
+- 错误信息位于响应的 `error` 或 `detail` 字段；字段校验失败时，响应以字段名为键。
+- 批量接口要么全部成功，要么全部不生效。
+
 # SCUPIOJ/用户系统
 
 ## POST 01 登录
 
 POST /login/
 
-登陆页面的操作，返回refresh和access token，role和first_name，同时设置6个cookie：first_name（用户中文名），role（用户角色，可能为student，teacher或administrator sessionid和username（学号），access，refresh
+登陆页面的操作，返回refresh和access token，role（用户角色，可能为student，teacher或administrator），first_name（用户中文名）和username（学号），不设置cookie
 
 > Body Parameters
 
@@ -108,6 +117,7 @@ HTTP Status Code **200**
 |» access|string|true|none|access token|none|
 |» role|string|true|none|用户角色|none|
 |» first_name|string|true|none|用户的中文名|none|
+|» username|string|true|none|学号|none|
 
 HTTP Status Code **401**
 
@@ -119,43 +129,34 @@ HTTP Status Code **401**
 
 POST /logout/
 
-注销接口，运行此接口必须有有效的access token和名为sessionid的cookie（前端不用管这个cookie），注销成功后请前端清除所有cookie和token
+使refresh token失效，不需要登录。前端随后清除本地保存的token。已经签发的access token在到期前仍然有效。
+
+> Body Parameters
+
+```json
+{
+  "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
 
 ### Params
 
 |Name|Location|Type|Required|Title|Description|
 |---|---|---|---|---|---|
-|sessionid|cookie|string| no ||后端的session对应id，前端不可更改|
-
-> Response Examples
-
-> 删除成功
-
-```json
-{
-  "success": "Logout successful"
-}
-```
+|body|body|object| no ||none|
+|» refresh|body|string| yes | refresh token|已经失效的token也会返回204|
 
 ### Responses
 
 |HTTP Status Code |Meaning|Description|Data schema|
 |---|---|---|---|
-|204|[No Content](https://tools.ietf.org/html/rfc7231#section-6.3.5)|删除成功|Inline|
-
-### Responses Data Schema
-
-HTTP Status Code **204**
-
-|Name|Type|Required|Restrictions|Title|description|
-|---|---|---|---|---|---|
-|» success|string|true|none||none|
+|204|[No Content](https://tools.ietf.org/html/rfc7231#section-6.3.5)|注销成功|无内容|
 
 ## POST 03 assess token续期
 
 POST /refresh/
 
-access token如果过期，可使用refresh token申请一个新assess token，如果refresh token也过期了会有编号为500的报错，请重新登录
+access token如果过期，可使用refresh token申请一个新assess token，如果refresh token也过期、已注销，或者用户在此之后修改过密码，则返回401，请重新登录
 
 > Body Parameters
 
@@ -1398,22 +1399,19 @@ GET /home/%3Cstr:coursename%3E/
     "name": "实验作业2",
     "description": "A basic assignment on Django models4",
     "created_time": "2024-01-30T21:44:44.845760+08:00",
-    "due_date": "2024-01-30T20:00:00+08:00",
-    "allow_ai": true
+    "due_date": "2024-01-30T20:00:00+08:00"
   },
   {
     "name": "实验作业3",
     "description": "A basic assignment on Django models4",
     "created_time": "2024-01-30T21:44:50.122416+08:00",
-    "due_date": "2024-01-30T20:00:00+08:00",
-    "allow_ai": true
+    "due_date": "2024-01-30T20:00:00+08:00"
   },
   {
     "name": "实验作业1",
     "description": "A basic assignment on Django models4",
     "created_time": "2024-01-30T21:44:35.579331+08:00",
-    "due_date": "2024-01-30T20:00:00+08:00",
-    "allow_ai": true
+    "due_date": "2024-01-30T20:00:00+08:00"
   }
 ]
 ```
@@ -1434,7 +1432,6 @@ HTTP Status Code **200**
 |» description|string|true|none|作业的描述|none|
 |» created_time|string|true|none|作业的布置时间|none|
 |» due_date|string|true|none|作业的截止时间|none|
-|» allow_ai|boolean|true|none|是否主动AI批改|none|
 
 ## POST 布置作业
 
@@ -1448,8 +1445,7 @@ POST /home/%3Cstr:coursename%3E/
 {
   "name": "实验作业3",
   "description": "A basic assignment on Django models4",
-  "due_date": "2024-01-30T12:00:00Z",
-  "allow_ai": true
+  "due_date": "2024-01-30T12:00:00Z"
 }
 ```
 
@@ -1461,7 +1457,6 @@ POST /home/%3Cstr:coursename%3E/
 |» name|body|string| yes | 作业名|none|
 |» description|body|string| yes | 作业描述|none|
 |» due_date|body|string| yes | 截止时间|none|
-|» allow_ai|body|boolean| yes | 是否AI主动批改|none|
 
 > Response Examples
 
@@ -1472,8 +1467,7 @@ POST /home/%3Cstr:coursename%3E/
   "name": "实验作业4",
   "description": "A basic assignment on Django models4",
   "created_time": "2024-01-30T22:29:41.117230+08:00",
-  "due_date": "2024-01-30T20:00:00+08:00",
-  "allow_ai": true
+  "due_date": "2024-01-30T20:00:00+08:00"
 }
 ```
 
@@ -1493,7 +1487,6 @@ HTTP Status Code **201**
 |» description|string|true|none|作业描述|none|
 |» created_time|string|true|none|布置时间|none|
 |» due_date|string|true|none|截至时间|none|
-|» allow_ai|boolean|true|none|是否主动AI批改|none|
 
 ## PUT 更改作业信息
 
@@ -1507,8 +1500,7 @@ PUT /home/%3Cstr:coursename%3E/
 {
   "name": "实验作业4",
   "description": "A basic assignment on Django models4",
-  "due_date": "2024-01-30T12:00:00Z",
-  "allow_ai": true
+  "due_date": "2024-01-30T12:00:00Z"
 }
 ```
 
@@ -1520,7 +1512,6 @@ PUT /home/%3Cstr:coursename%3E/
 |» name|body|string| yes ||none|
 |» description|body|string| yes ||none|
 |» due_date|body|string| yes ||none|
-|» allow_ai|body|boolean| yes ||none|
 
 > Response Examples
 
@@ -1531,8 +1522,7 @@ PUT /home/%3Cstr:coursename%3E/
   "name": "实验作业4",
   "description": "A basic assignment on Django models",
   "created_time": "2024-01-30T22:29:41.117230+08:00",
-  "due_date": "2024-01-30T20:00:00+08:00",
-  "allow_ai": true
+  "due_date": "2024-01-30T20:00:00+08:00"
 }
 ```
 
@@ -1552,7 +1542,6 @@ HTTP Status Code **200**
 |» description|string|true|none||none|
 |» created_time|string|true|none||none|
 |» due_date|string|true|none||none|
-|» allow_ai|boolean|true|none||none|
 
 ## DELETE 删除作业
 
@@ -1727,8 +1716,9 @@ non_programming_answer 在题目不是代码题时题目的答案，必填，后
 若运行成功直接返回创建的题目
 
 #题目答案规则：non_programming_answer中储存选择题和简答题的答案
-答案均由"<-&&->"包裹，比如在多选题中答案为a，c，e，non_programming_answer应填"<-&a&-><-&c&-><-&e&->"
-在简答题中如为多空简答题，第一个空的答案为“床前明月光”第二个空的答案为“疑是地上霜”，则non_programming_answer应填"<-&床前明月光&-><-&疑是地上霜&->"注意多空简答题答案一一对应，顺序不能错
+non_programming_answer是JSON字符串：`{"answers": [...]}`。选择题依次对应每个选项，正确的填选项内容，其余填null；简答题依次填写每个空的答案，顺序不能错
+content_problem也是JSON字符串：`{"stem": "题干", "items": ["选项或小题", ...]}`，内容都是Markdown
+以前的`<-&…&->`格式仍可读取，下面的示例沿用旧格式
 
 > Body Parameters
 
@@ -1827,7 +1817,7 @@ HTTP Status Code **201**
 
 GET /home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/
 
-获取在<str:coursename>班级中，<str:assignmentname>作业中的所有题目，现在会显示non_programming_answer，在后续开发中会对此逻辑进行修改，如只有老师与管理员可以看到题目答案，学生要在作业截止后才能看到答案
+获取在<str:coursename>班级中，<str:assignmentname>作业中的所有题目，non_programming_answer只返回给老师和管理员，学生在作业截止后才能看到
 
 > Response Examples
 
@@ -2082,6 +2072,7 @@ HTTP Status Code **200**
 POST /127.0.0.1:8000/home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/programming/%3Cint:problem_id%3E/
 
 老师管理员在<str:coursename>课程<str:assignmentname>作业<int:problem_id>题目中新建代码答案，可以批量新建，返回创建的代码答案与相应id
+time_limit是CPU时间，单位ms，最大100000；space_limit是内存，单位KB，最大2097152。比较输出时忽略开头和结尾的空白
 ***请前端注意限制判例总分值应等于题目分值***
 
 > Body Parameters
@@ -2384,85 +2375,36 @@ HTTP Status Code **200**
 
 # SCUPIOJ/作业操作/题目操作/回答题目与人工判题操作
 
-## POST 回答题目
+## POST 34 回答题目
 
 POST /home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/submit/
 
-作答<str:assignmentname>作业中相应id的作业，body含有两个字段，分别是'id'和'content_answer'，id是作答题目的id可以从get中获得，content_answer是作答的信息
+回答<str:assignmentname>作业中的题目，仅限课程成员，作业截止后不能提交。每个用户每分钟最多提交 20 次。
+
+- 选择题：立即得分，返回 200
+- 简答题：等待教师批改，返回 200，score 为 null
+- 编程题：放入判题队列，返回 202，之后用 submission_id 轮询“45 查询判题进度”接口
+
 ### 题目作答规则
-答案均由"*<-&&->*"包裹
-* 选择题作答规则，以多选a，c，e为例
- content_answer应填"***<-&a&-><-&c&-><-&e&->***"
- 得到返回值id和题目的得分如：
-`
-{
-    "id": 2,
-    "score": 5
-}
-`
-* 简答题题作答规则，以多选a，b，c为例，第一个空的答案为“床前明月光”第二个空的答案为“疑是地上霜”
- content_answer应填"***<-&床前明月光&-><-&疑是地上霜&->***"
- 得到返回值score和comment一般为null（在ai判题开发之前）
- `{
-    "id": 1,
-    "score": null,
-    "comment": null
- }`
-* 代码题的作答规则比较特殊，但是每个部分都由数个"*<-&&->*"包裹
- 具体来说，comment分为两个部分，语言选择块和代码块
-  * 语言选择块由content_answer中**第一个**"*<-&&->*"构成，比如选择cpp则填"*<-&cpp&->*"，选java则为"*<-&java&->*"（现在只开发了cpp）
-  * 代码块紧跟在语言选择快之后，由于要实现多文件判题，每个代码块分为两个"*<-&&->*"，第一个中填写文件名，第二中填写相应文件中代码内容，代码块个数没有限制
-举一个具体的例子要提交三个文件：
-```cpp
-//main.cpp
-#include<iostream>
-#include "header.h"
-using namespace std;
-int main(){
-    function();
-    cout<<"Hello World!"<<endl;
-    return 0;
-}
-```  
 
-```cpp
-//function.cpp
-#include<iostream>
-#include"header.h"
-using namespace std;
-void function(){
-    int a;
-    cin >> a;
-    cout << a << endl;
-}
-```  
+content_answer 是一个 JSON **字符串**（不是 JSON 对象）。
 
-```cpp
-//header.h
-void function();
-```
-我们的body需要这样填写：
-```json
-{
-    "id":4,
-    "content_answer":"<-&cpp&-><-&main.cpp&-><-&#include<iostream>\n#include \"header.h\"\nusing namespace std;\nint main(){\nfunction();\ncout<<\"Hello World!\"<<endl;\nreturn 0;\n}&-><-&function.cpp&-><-&#include<iostream>\n#include\"header.h\"\nusing namespace std;\nvoid function(){\nint a;\ncin >> a;\ncout << a << endl;\n}&-><-&header.h&-><-&void function();&->"
-}
-```
-得到的返回值：
-```json
-{
-    "id": 4,
-    "score": 200,
-    "comment": "50 ms 200 KB Output true\n50 ms 200 KB Output true\n"
-}
-```
+* 选择题和简答题：`{"answers": [...]}`。选择题依次对应每个选项，选中的填选项内容，未选中的填 null，例如 `{"answers": ["归并", null, "插入"]}`；简答题依次填写每个空的答案。
+* 编程题：`{"language": "cpp", "files": [{"name": "main.cpp", "content": "..."}]}`
+  * language 为 cpp 或 java
+  * cpp 支持的扩展名为 .cpp .cc .cxx .h .hpp，java 为 .java
+  * 文件名只能包含字母、数字、下划线、点和连字符，首字符不能是点或连字符，不能重复，最长 64 个字符
+  * 最多 10 个文件，总大小不超过 256 KB
+  * Java 程序的入口类必须是 `Main`
+
+旧的 `<-&…&->` 格式仍可提交和读取，但内容中不能出现分隔符，新代码请使用 JSON。
 
 > Body Parameters
 
 ```json
 {
-  "id": 1,
-  "content_answer": "<-&a&->"
+  "id": 4,
+  "content_answer": "{\"language\":\"cpp\",\"files\":[{\"name\":\"main.cpp\",\"content\":\"int main() { return 0; }\"}]}"
 }
 ```
 
@@ -2471,18 +2413,36 @@ void function();
 |Name|Location|Type|Required|Title|Description|
 |---|---|---|---|---|---|
 |body|body|object| no ||none|
-|» id|body|integer| yes ||none|
-|» content_answer|body|string| yes ||每种题型的作答方式不同，具体已经在上方说明|
+|» id|body|integer| yes ||题目的 id|
+|» content_answer|body|string| yes ||JSON 字符串，见上方说明|
 
 > Response Examples
 
-> 代码题成功
+> 编程题（202）
 
 ```json
 {
   "id": 4,
-  "score": 200,
-  "comment": "50 ms 200 KB Output true\n50 ms 200 KB Output true\n"
+  "submission_id": 57,
+  "status": "pending",
+  "score": null,
+  "comment": null,
+  "stylescore": null,
+  "implescore": null
+}
+```
+
+> 选择题（200）
+
+```json
+{
+  "id": 2,
+  "submission_id": 58,
+  "status": "done",
+  "score": 5,
+  "comment": null,
+  "stylescore": null,
+  "implescore": null
 }
 ```
 
@@ -2490,23 +2450,117 @@ void function();
 
 |HTTP Status Code |Meaning|Description|Data schema|
 |---|---|---|---|
-|200|[OK](https://tools.ietf.org/html/rfc7231#section-6.3.1)|代码题成功|Inline|
+|200|[OK](https://tools.ietf.org/html/rfc7231#section-6.3.1)|选择题、简答题提交成功|[提交结果](#提交结果)|
+|202|[Accepted](https://tools.ietf.org/html/rfc7231#section-6.3.3)|编程题已进入判题队列|[提交结果](#提交结果)|
+|400|[Bad Request](https://tools.ietf.org/html/rfc7231#section-6.5.1)|格式不正确、作业已截止或超过提交次数|error|
+|403|[Forbidden](https://tools.ietf.org/html/rfc7231#section-6.5.3)|不是课程成员|detail|
+|404|[Not Found](https://tools.ietf.org/html/rfc7231#section-6.5.4)|题目不在该作业中|detail|
+|429|[Too Many Requests](https://tools.ietf.org/html/rfc6585#section-4)|提交过于频繁|detail|
+|503|[Service Unavailable](https://tools.ietf.org/html/rfc7231#section-6.6.4)|判题队列不可用，这次提交不占用次数|error|
 
-### Responses Data Schema
+### 提交结果
 
-HTTP Status Code **200**
+|Name|Type|Description|
+|---|---|---|
+|id|integer|题目的 id|
+|submission_id|integer|提交的 id|
+|status|string|pending 等待判题；judging 判题中；reviewing 已得分，等待 AI 评审；done 完成；error 判题系统故障，需要重新提交|
+|score|integer¦null|得分，判题完成前为 null|
+|comment|string¦null|每个测试用例的结果、编译错误、AI 的参考评价或教师的评语|
+|stylescore|integer¦null|AI 给出的代码风格参考分，0–100，不计入得分|
+|implescore|integer¦null|AI 给出的代码实现参考分，0–100，不计入得分|
 
-|Name|Type|Required|Restrictions|Title|description|
+## GET 45 查询判题进度
+
+GET /home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/submission/%3Cint:submission_id%3E/
+
+查询一次提交的状态，返回[提交结果](#提交结果)。学生只能查询自己的提交，其他人的提交返回 404。
+
+建议每秒查询一次，直到 status 不是 pending 或 judging。
+
+> 200 Response
+
+```json
+{
+  "id": 4,
+  "submission_id": 57,
+  "status": "reviewing",
+  "score": 10,
+  "comment": "#1 Accepted  5 ms  3500 KB\n#2 Accepted  6 ms  3512 KB",
+  "stylescore": null,
+  "implescore": null
+}
+```
+
+## POST 43 预运行代码
+
+POST /runcode/
+
+用自定义的输入运行代码，不计分。返回 202 和本次运行的 id，之后轮询“46 查询预运行结果”接口。每个用户每分钟最多 30 次。
+
+> Body Parameters
+
+```json
+{
+  "code": "{\"language\":\"cpp\",\"files\":[{\"name\":\"main.cpp\",\"content\":\"int main() { return 0; }\"}]}",
+  "command_line_arguments": "",
+  "standard_input": "1 2",
+  "time_limit": 1000,
+  "space_limit": 65536
+}
+```
+
+### Params
+
+|Name|Location|Type|Required|Title|Description|
 |---|---|---|---|---|---|
-|» id|integer|true|none||none|
-|» score|integer|true|none||none|
-|» comment|string|true|none||none|
+|» code|body|string| yes ||格式与编程题的 content_answer 相同|
+|» command_line_arguments|body|string¦null| no ||命令行参数，含空格的参数用引号包裹|
+|» standard_input|body|string¦null| no ||标准输入|
+|» time_limit|body|integer¦null| no ||CPU 时间限制，单位 ms，最大 10000，默认取最大值|
+|» space_limit|body|integer¦null| no ||内存限制，单位 KB，最大 262144，默认取最大值|
+
+> 202 Response
+
+```json
+{
+  "id": "63fa5a99-2b09-46f3-b7d0-b48cd052bb52",
+  "status": "pending"
+}
+```
+
+## GET 46 查询预运行结果
+
+GET /runcode/%3Cuuid:run_id%3E/
+
+只能查询自己发起的运行，结果保留约一小时。运行结束前只返回 id 和 status（pending）。
+
+> 200 Response
+
+```json
+{
+  "id": "63fa5a99-2b09-46f3-b7d0-b48cd052bb52",
+  "status": "done",
+  "return_value": 0,
+  "output": "3",
+  "run_time": "5 ms",
+  "run_space": "3500 KB"
+}
+```
+
+|Name|Type|Description|
+|---|---|---|
+|return_value|integer¦null|程序的返回值；被信号终止时为信号编号的相反数；编译失败时为 null|
+|output|string|标准输出和标准错误，或编译错误|
+|run_time|string¦null|CPU 时间|
+|run_space|string¦null|内存峰值|
 
 ## GET 查询特定学生在某题目的全部提交记录
 
 GET /127.0.0.1:8000/home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/%3Cint:problem_id%3E/%3Cstr:student%3E/
 
-查询<str:student>（学号）学生在<int:problem_id>题目中的全部回答，如果没有回答返回404, 返回的内容中有一个user_id这与数据库有关前端可以忽略
+查询<str:student>（学号）学生在<int:problem_id>题目中的全部回答，没有回答时返回空列表，返回的内容中有一个user_id这与数据库有关前端可以忽略
+除示例中的字段外，每条记录还包含status、stylescore和implescore，含义见[提交结果](#提交结果)
 学生只能查看自己的提交记录，若试图访问其他人的记录则报错403
 老师和管理员可以查看所有人的提交记录
 
@@ -2572,7 +2626,8 @@ GET /127.0.0.1:8000/home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/%3Cint:pr
 
 老师管理员查询<str:coursename>班级<str:assignmentname>作业<int:problem_id>题目全班成员的最新（最后一次提交）答题记录
 返回值中包含班级所有成员的最新答题记录，如果没有提交，除了username和first_name其他字段都为null
-若简答题没有批改comment和score也会是null。选择题comment也为null
+若简答题没有批改score会是null。选择题comment为null
+除示例中的字段外，每条记录还包含status、stylescore和implescore，含义见[提交结果](#提交结果)
 
 > Response Examples
 
@@ -2620,6 +2675,7 @@ PUT /127.0.0.1:8000/home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/%3Cint:pr
 
 老师管理员为/<str:coursename>/<str:assignmentname>/<int:problem_id>/学生提交的答案评分
 注意对于score字段，前端请限制分数的最大值，布置题目时的分数可从“获取作业中题目”的get方法获取
+可以同时用stylescore和implescore（0–100，可为null）修改AI参考分。正在判题的提交返回409
 
 > Body Parameters
 
@@ -2638,7 +2694,9 @@ PUT /127.0.0.1:8000/home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/%3Cint:pr
 |body|body|object| no ||none|
 |» submission_id|body|string| yes ||none|
 |» score|body|integer| yes ||none|
-|» comment|body|string| yes ||none|
+|» comment|body|string| no ||none|
+|» stylescore|body|integer¦null| no ||AI代码风格参考分|
+|» implescore|body|integer¦null| no ||AI代码实现参考分|
 
 > Response Examples
 
@@ -2707,98 +2765,3 @@ DELETE /127.0.0.1:8000/home/%3Cstr:coursename%3E/%3Cstr:assignmentname%3E/%3Cint
 |204|[No Content](https://tools.ietf.org/html/rfc7231#section-6.3.5)|删除成功|Inline|
 
 ### Responses Data Schema
-
-# Data Schema
-
-<h2 id="tocS_Tag">Tag</h2>
-
-<a id="schematag"></a>
-<a id="schema_Tag"></a>
-<a id="tocStag"></a>
-<a id="tocstag"></a>
-
-```json
-{
-  "id": 1,
-  "name": "string"
-}
-
-```
-
-### Attribute
-
-|Name|Type|Required|Restrictions|Title|Description|
-|---|---|---|---|---|---|
-|id|integer(int64)|false|none||标签ID编号|
-|name|string|false|none||标签名称|
-
-<h2 id="tocS_Category">Category</h2>
-
-<a id="schemacategory"></a>
-<a id="schema_Category"></a>
-<a id="tocScategory"></a>
-<a id="tocscategory"></a>
-
-```json
-{
-  "id": 1,
-  "name": "string"
-}
-
-```
-
-### Attribute
-
-|Name|Type|Required|Restrictions|Title|Description|
-|---|---|---|---|---|---|
-|id|integer(int64)|false|none||分组ID编号|
-|name|string|false|none||分组名称|
-
-<h2 id="tocS_Pet">Pet</h2>
-
-<a id="schemapet"></a>
-<a id="schema_Pet"></a>
-<a id="tocSpet"></a>
-<a id="tocspet"></a>
-
-```json
-{
-  "id": 1,
-  "category": {
-    "id": 1,
-    "name": "string"
-  },
-  "name": "doggie",
-  "photoUrls": [
-    "string"
-  ],
-  "tags": [
-    {
-      "id": 1,
-      "name": "string"
-    }
-  ],
-  "status": "available"
-}
-
-```
-
-### Attribute
-
-|Name|Type|Required|Restrictions|Title|Description|
-|---|---|---|---|---|---|
-|id|integer(int64)|true|none||宠物ID编号|
-|category|[Category](#schemacategory)|true|none||分组|
-|name|string|true|none||名称|
-|photoUrls|[string]|true|none||照片URL|
-|tags|[[Tag](#schematag)]|true|none||标签|
-|status|string|true|none||宠物销售状态|
-
-#### Enum
-
-|Name|Value|
-|---|---|
-|status|available|
-|status|pending|
-|status|sold|
-

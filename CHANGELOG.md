@@ -6,6 +6,43 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased]
+
+Read the [upgrade steps](./README.md#upgrading-from-220-or-earlier) in the README first. The API has breaking changes, so update the frontend and backend together.
+
+### Security
+- Fixed path traversal through the file names of a submission.
+- Rewrote the judge sandbox. Every compilation and every test case runs in a new container with no network, a read-only file system, a non-root user, and limits on memory, processes and output. Expected outputs no longer enter the container.
+- `SECRET_KEY`, the database password, `DEBUG` and the domains are now read from `.env`. `init_site` no longer creates accounts with weak passwords. AI API keys are encrypted in the database.
+- The image, AI settings and submission endpoints now check that the problem belongs to the course and assignment, and that the user is a member of the course.
+- Student code is treated as data in the AI prompt, and the scores returned by the AI are range-checked.
+- The frontend no longer stores passwords in the browser. Changing a password signs out every device.
+
+### Changed
+- Programming problems are judged asynchronously: submitting returns 202 and the frontend polls for the result. Added endpoints for submission status and pretest results (45, 46).
+- Time limits use CPU time. Time limit, memory limit, output limit and runtime errors are reported separately. Compilation has a time limit.
+- The AI style and implementation scores are labelled as a reference and do not count towards the score. AI reviews no longer include earlier conversations.
+- Courses are no longer stored as user groups. Assignment names must be unique within a course.
+- Authentication only uses JWT, and role changes take effect immediately. Logging out requires the refresh token.
+- Code, problem statements and answers are stored as JSON. The old `<-&…&->` format can still be read.
+- The entry class of Java programs must be `Main`.
+- The frontend development server connects to a local backend by default instead of the production service.
+
+### Fixed
+- Deleting several test cases only deleted the first one.
+- The server returned 500 when the sandbox was unreachable.
+- Grading or deleting a submission could affect the wrong record.
+- The test case dialog kept the cases of the previous problem, and opened the wrong cases for problems with the same title.
+- The code in the editor was lost after submitting.
+- The submission limit could be bypassed with concurrent requests, and leaving it empty caused an error.
+- The number of queries on list and score pages grew with the number of students.
+
+### Engineering
+- Added backend tests and GitHub Actions, tracked the migration files, pinned the backend dependencies, and fixed the outdated frontend lock file.
+- Split up `assignment/views.py`, merged the duplicated sandbox code, removed unused files, and typed the frontend API layer.
+
+---
+
 ## [2.2.0] - 2025-07-01
 
 ### Added
